@@ -82,6 +82,8 @@ export function renderPage(
       return (
         <ListesConsultationPage
           medecinId={personne.medecinId}
+          specialiteId={personne.specialiteId}
+          nomSpecialite={personne.nomSpecialite}
           isMobile={isMobile}
         />
       );

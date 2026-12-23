@@ -17,7 +17,11 @@ import {
   getListesConsultation,
   updateListesConsultation,
 } from "../../services/listesConsultationApi.js";
-import { getMotifs, searchDiagnostics } from "../../services/motifsApi.js";
+import {
+  getMotifs,
+  getMotifsSpecialite,
+  searchDiagnostics,
+} from "../../services/motifsApi.js";
 
 const listeButtonBase = {
   display: "inline-flex",
@@ -279,7 +283,14 @@ const ListeSelection = ({
   );
 };
 
-export const ListesConsultationPage = ({ medecinId, isMobile }) => {
+// Les listes sont chargées pour la spécialité du médecin connecté :
+// motifs de sa spécialité (+ motifs communs) et diagnostics de sa spécialité.
+export const ListesConsultationPage = ({
+  medecinId,
+  specialiteId = null,
+  nomSpecialite = null,
+  isMobile,
+}) => {
   const toast = useToast();
   const [chargement, setChargement] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -303,14 +314,25 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
     setChargement(true);
     setMessage(null);
     try {
-      const [motifs, actes2, listesConsultation] = await Promise.all([
-        getMotifs(),
-        searchDiagnostics({
-          actif: true,
-          limit: 1000,
-        }),
-        getListesConsultation(medecinId),
-      ]);
+      const [motifsSpecialite, diagnosticsSpecialite, listesConsultation] =
+        await Promise.all([
+          specialiteId ? getMotifsSpecialite(specialiteId) : getMotifs(),
+          searchDiagnostics({
+            specialiteId: specialiteId ?? undefined,
+            actif: true,
+            limit: 1000,
+          }),
+          getListesConsultation(medecinId),
+        ]);
+      let motifs = motifsSpecialite;
+      let actes2 = diagnosticsSpecialite;
+      // Repli : spécialité sans catalogue (aucun diagnostic) → catalogue complet.
+      if (specialiteId && actes2.rows.length === 0) {
+        [motifs, actes2] = await Promise.all([
+          getMotifs(),
+          searchDiagnostics({ actif: true, limit: 1000 }),
+        ]);
+      }
       setMotifs(motifs);
       setLignes(actes2.rows);
       const ensemble = new Set(motifs.map((motif) => motif.motif_id));
@@ -332,7 +354,7 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
     } finally {
       setChargement(false);
     }
-  }, [medecinId]);
+  }, [medecinId, specialiteId]);
   useEffect(() => {
     if (!actifRef.current) {
       actifRef.current = true;
@@ -495,6 +517,13 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
               {"Seuls les éléments cochés apparaissent dans l’onglet "}
               <strong>Consultation</strong>. Si vous n’en cochez aucun, la liste
               complète est proposée — pratique pour un nouveau médecin.
+              {nomSpecialite && (
+                <>
+                  {" Listes chargées pour votre spécialité : "}
+                  <strong>{nomSpecialite}</strong>
+                  {"."}
+                </>
+              )}
             </div>
           </div>
           <div
