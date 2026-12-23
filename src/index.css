@@ -1945,15 +1945,26 @@
     gap: var(--spacing-5);
     flex: none;
   }
+  /* Liste des comptes empilée sous le formulaire (order: 3), jamais masquée :
+     sur mobile l'utilisateur fait défiler la page pour choisir un compte. */
   .login-demo {
-    display: none;
+    border-top: 1px solid var(--color-border-subtle);
+    border-right: none;
+    border-left: none;
+    min-width: auto;
+    padding: var(--spacing-6) var(--spacing-5)
+      calc(var(--spacing-6) + env(safe-area-inset-bottom, 0px));
+    flex: none;
+    order: 3;
+    overflow: visible;
   }
   .login-form-panel {
     min-width: auto;
     padding: var(--spacing-6) var(--spacing-5);
-    min-height: 60vh;
+    min-height: auto;
     padding-top: var(--spacing-8);
     flex: 1 0 auto;
+    order: 2;
     align-items: flex-start;
   }
   .dropdown-row {
@@ -1962,17 +1973,39 @@
   }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
+  /* Même empilement que le mobile : marque → formulaire → comptes.
+     La liste était masquée sur tablette, elle est désormais visible
+     en pleine largeur sous le formulaire. */
+  .login-shell {
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    overflow: hidden auto;
+  }
   .login-demo {
-    display: none;
+    border-top: 1px solid var(--color-border-subtle);
+    border-right: none;
+    border-left: none;
+    min-width: auto;
+    padding: var(--spacing-7) var(--spacing-6);
+    flex: none;
+    order: 3;
+    overflow: visible;
   }
   .login-brand {
-    flex: 0 0 42%;
-    min-width: 42%;
+    flex: none;
+    min-width: auto;
+    min-height: auto;
+    padding: var(--spacing-7) var(--spacing-6);
+    gap: var(--spacing-5);
   }
   .login-form-panel {
-    min-width: 58%;
+    min-width: auto;
     padding: var(--spacing-8) var(--spacing-6);
-    flex: 0 0 58%;
+    flex: none;
+    order: 2;
+    min-height: auto;
+    align-items: flex-start;
   }
   .sidebar {
     border-radius: var(--radius-lg);

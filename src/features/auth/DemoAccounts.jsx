@@ -88,6 +88,7 @@ export const DemoAccounts = ({ activeEmail, onSelect }) => {
       <div
         className="flex items-center gap-2 mb-3 transition-all"
         style={{
+          minHeight: "var(--touch-target)",
           padding: "6px 12px",
           borderRadius: "var(--radius-md)",
           border: "1.5px solid var(--color-border)",
@@ -206,6 +207,7 @@ export const DemoAccounts = ({ activeEmail, onSelect }) => {
                     onClick={() => onSelect(compte)}
                     className="flex items-center gap-2.5 w-full text-left cursor-pointer font-[inherit] flex-shrink-0 transition-all"
                     style={{
+                      minHeight: "var(--touch-target)",
                       padding: "8px 10px",
                       borderRadius: "var(--radius-lg)",
                       border: ariaSelected

@@ -18,6 +18,9 @@ import { ApiError } from "../../services/apiClient.js";
 
 export const LoginPage = ({ onLogin }) => {
   const loginIsMobile = useLoginIsMobile();
+  // Sous 1024px (tablette et mobile), la page passe en colonne :
+  // marque → formulaire → liste des comptes (voir .login-demo dans index.css).
+  const isStackedLayout = useLoginIsMobile(1024);
   const [activeEmail, setActiveEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -69,6 +72,20 @@ export const LoginPage = ({ onLogin }) => {
     setPassword(DEMO_PASSWORD);
     setMessage("");
     setShowPw(false);
+    // En disposition empilée (< 1024px), la liste des comptes est sous le
+    // formulaire : ramener le formulaire rempli à l'écran pour se connecter
+    // directement, sans avoir à faire défiler manuellement.
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      const mouvementReduit = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      requestAnimationFrame(() => {
+        document.querySelector(".login-form-panel")?.scrollIntoView({
+          behavior: mouvementReduit ? "auto" : "smooth",
+          block: "start",
+        });
+      });
+    }
   }, []);
   const handleSubmit = useCallback(
     async (event) => {
@@ -144,17 +161,17 @@ export const LoginPage = ({ onLogin }) => {
     <div
       className="login-shell"
       style={{
-        flexDirection: loginIsMobile ? "column" : undefined,
-        overflowY: loginIsMobile ? "auto" : undefined,
-        height: loginIsMobile ? "auto" : undefined,
-        minHeight: loginIsMobile ? "100vh" : undefined,
+        flexDirection: isStackedLayout ? "column" : undefined,
+        overflowY: isStackedLayout ? "auto" : undefined,
+        height: isStackedLayout ? "auto" : undefined,
+        minHeight: isStackedLayout ? "100vh" : undefined,
         overflowX: "hidden",
       }}
     >
-      <LoginBrand serverVersion={serverVersion} isMobile={loginIsMobile} />
-      {!loginIsMobile && (
-        <DemoAccounts activeEmail={activeEmail} onSelect={handleSelect} />
-      )}
+      <LoginBrand serverVersion={serverVersion} isMobile={isStackedLayout} />
+      {/* Toujours affichée : en colonne empilée, index.css la place sous le
+          formulaire (order: 3) au lieu de la masquer. */}
+      <DemoAccounts activeEmail={activeEmail} onSelect={handleSelect} />
       <div
         className="login-form-panel"
         style={{
@@ -168,11 +185,15 @@ export const LoginPage = ({ onLogin }) => {
         <div
           className="w-full"
           style={{
-            maxWidth: loginIsMobile ? "100%" : "360px",
+            maxWidth: loginIsMobile
+              ? "100%"
+              : isStackedLayout
+                ? "440px"
+                : "360px",
           }}
         >
           {motDePasseOublie ? (
-            <ForgotPassword onBack={handleBack} isMobile={loginIsMobile} />
+            <ForgotPassword onBack={handleBack} isMobile={isStackedLayout} />
           ) : (
             <LoginForm
               email={activeEmail}
@@ -191,7 +212,7 @@ export const LoginPage = ({ onLogin }) => {
               serverStatus={serverStatus}
               serverVersion={serverVersion}
               serverDbOk={serverDbOk}
-              isMobile={loginIsMobile}
+              isMobile={isStackedLayout}
             />
           )}
         </div>
