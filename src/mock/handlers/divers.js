@@ -12,7 +12,6 @@ import {
   decalerDate,
   decalerDateHeure,
   fail,
-  normaliser,
   ok,
 } from "../core.js";
 import { db, utilisateurCourantId } from "../db.js";
@@ -32,13 +31,15 @@ import {
   toLigneOrdonnance,
 } from "../ordonnancesDb.js";
 import {
-  DIAGNOSTICS_CIM10,
+  listerDiagnostics,
   listerMotifs,
-  toDiagnosticsApi,
+  rechercherDiagnostics,
 } from "../referentiels.js";
 import { del, get, patch, post, put } from "../router.js";
 
-get("/api/v1/motifs/specialite/:id", () => ok(listerMotifs()));
+get("/api/v1/motifs/specialite/:id", (req) =>
+  ok(listerMotifs(req.params[0] ?? null)),
+);
 
 get("/api/v1/motifs", () => ok(listerMotifs()));
 
@@ -63,32 +64,34 @@ del("/api/v1/motifs/:id", () =>
 );
 
 get("/api/v1/diagnostics/search", (req) => {
-  const terme = normaliser((req.url.searchParams.get("q") ?? "").trim());
-  let diagnosticsApi = toDiagnosticsApi();
-  if (terme) {
-    diagnosticsApi = diagnosticsApi.filter(
-      (item) =>
-        normaliser(item.code_cim10).includes(terme) ||
-        normaliser(item.libelle_court).includes(terme),
-    );
-  }
-  return ok({
-    total: diagnosticsApi.length,
-    rows: diagnosticsApi,
-  });
+  const params = req.url.searchParams;
+  const limitParam = Number(params.get("limit"));
+  const offsetParam = Number(params.get("offset"));
+  const estMdoParam = params.get("estMdo") ?? params.get("est_mdo");
+  return ok(
+    rechercherDiagnostics({
+      specialiteId: params.get("specialite_id") ?? null,
+      q: (params.get("q") ?? "").trim(),
+      estMdo: estMdoParam === null ? null : estMdoParam === "true",
+      limit:
+        params.get("limit") !== null && Number.isFinite(limitParam)
+          ? limitParam
+          : null,
+      offset: Number.isFinite(offsetParam) ? offsetParam : 0,
+    }),
+  );
 });
 
-get("/api/v1/diagnostics/mdo", () =>
-  ok({
-    total: DIAGNOSTICS_CIM10.filter((item) => item.est_mdo).length,
-    rows: toDiagnosticsApi(DIAGNOSTICS_CIM10.filter((item) => item.est_mdo)),
-  }),
-);
+get("/api/v1/diagnostics/mdo", () => {
+  const rows = listerDiagnostics({ estMdo: true });
+  return ok({ total: rows.length, rows });
+});
 
-get("/api/v1/diagnostics/:code", (req) => {
-  const valeur = toDiagnosticsApi().find(
+get("/api/v1/diagnostics/:id", (req) => {
+  const valeur = listerDiagnostics().find(
     (item) =>
-      item.code_cim10.toLowerCase() === String(req.params[0]).toLowerCase(),
+      item.diagnostic_id.toLowerCase() ===
+      String(req.params[0]).toLowerCase(),
   );
   return ok(valeur ?? null);
 });
@@ -534,7 +537,7 @@ get("/api/v1/medecins/:id/listes-consultation", (req) => {
   return ok({
     medecin_id: id,
     motif_ids: item?.motif_ids ?? [],
-    cim10_codes: item?.cim10_codes ?? [],
+    diagnostic_ids: item?.diagnostic_ids ?? [],
     date_maj: item?.date_maj ?? null,
   });
 });
@@ -551,7 +554,9 @@ put("/api/v1/medecins/:id/listes-consultation", (req) => {
       : [];
   listesParMedecin[id] = {
     motif_ids: motifIds(body.motif_ids),
-    cim10_codes: motifIds(body.cim10_codes),
+    // diagnostic_ids remplace l'ancien cim10_codes (codes CIM-10) ;
+    // les deux noms sont acceptés en entrée par compatibilité.
+    diagnostic_ids: motifIds(body.diagnostic_ids ?? body.cim10_codes),
     date_maj: new Date().toISOString(),
   };
   return ok({

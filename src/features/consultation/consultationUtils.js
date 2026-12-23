@@ -106,27 +106,20 @@ export const UNITES_DUREE = [
   },
 ];
 
+// Repli si aucun motif de spécialité n'est chargé : les motifs communs
+// à toutes les spécialités (mêmes libellés que le catalogue mock).
 export const MOTIFS_PAR_DEFAUT = [
-  "Douleur abdominale",
-  "Fièvre",
-  "Toux persistante",
-  "Céphalées",
-  "Contrôle tension artérielle",
-  "Renouvellement d'ordonnance",
-  "Douleur thoracique",
-  "Essoufflement",
-  "Fatigue générale",
-  "Vertiges",
-  "Douleur lombaire",
-  "Éruption cutanée",
-  "Mal de gorge",
-  "Suivi diabète",
   "Consultation de routine",
-  "Douleur articulaire",
-  "Nausées / vomissements",
+  "Bilan de santé annuel",
+  "Renouvellement d'ordonnance",
   "Certificat médical",
   "Vaccination",
+  "Demande d'avis médical",
+  "Orientation vers un spécialiste",
+  "Interprétation de résultats d'analyses",
   "Perte de poids inexpliquée",
+  "Sueurs nocturnes",
+  "Fatigue persistante",
 ];
 
 export const TYPES_ORDONNANCE = {
@@ -357,7 +350,9 @@ export function consultationToHistorique(consultation) {
     medecinNom: formatNomMedecin(consultation),
     note: consultation.diagnostic_libelle ?? consultation.motif_libelle ?? "",
     motifId: consultation.motif_libelle ? consultation.motif_id : null,
-    cim10Id: consultation.diagnostic_libelle ? consultation.cim10_id : null,
+    diagnosticId: consultation.diagnostic_libelle
+      ? (consultation.diagnostic_id ?? consultation.cim10_id ?? null)
+      : null,
   };
 }
 

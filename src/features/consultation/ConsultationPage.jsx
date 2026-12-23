@@ -128,7 +128,7 @@ export const ConsultationPage = ({
   const [motifId, setMotifId] = useState(null);
   const [examenClinique, setExamenClinique] = useState("");
   const [valeur, setValeur] = useState("");
-  const [cim10Id, setCim10Id] = useState(null);
+  const [diagnosticId, setDiagnosticId] = useState(null);
   const [valeur2, setValeur2] = useState(CONSTANTES_VIDES);
   const [valeur3, setValeur3] = useState([]);
   const [autorises, setAutorises] = useState([]);
@@ -240,7 +240,7 @@ export const ConsultationPage = ({
     setMotifId(null);
     setExamenClinique("");
     setValeur("");
-    setCim10Id(null);
+    setDiagnosticId(null);
     setValeur2(CONSTANTES_VIDES);
     setItems([]);
     setItemId(null);
@@ -331,14 +331,11 @@ export const ConsultationPage = ({
           }
           setMotifId(consultation.motif_id);
           if (consultation.diagnostic_libelle) {
-            setValeur(
-              `${consultation.code_cim10 ?? ""} — ${consultation.diagnostic_libelle}`.replace(
-                /^— /,
-                "",
-              ),
-            );
+            setValeur(consultation.diagnostic_libelle);
           }
-          setCim10Id(consultation.cim10_id);
+          setDiagnosticId(
+            consultation.diagnostic_id ?? consultation.cim10_id ?? null,
+          );
           if (consultation.examen_clinique) {
             setExamenClinique(consultation.examen_clinique);
           }
@@ -416,7 +413,7 @@ export const ConsultationPage = ({
       .then((resultat) => {
         if (!annule) {
           setAutorises(resultat.motif_ids);
-          setAutorises2(resultat.cim10_codes);
+          setAutorises2(resultat.diagnostic_ids);
         }
       })
       .catch(() => {});
@@ -566,7 +563,7 @@ export const ConsultationPage = ({
       const consultation = await createConsultation({
         patient_id: patientId,
         motif_id: motifId,
-        cim10_id: cim10Id,
+        diagnostic_id: diagnosticId,
         rdv_id: rdvId,
         visite_id: visiteId ?? undefined,
         examen_clinique: examenClinique.trim() || undefined,
@@ -597,7 +594,7 @@ export const ConsultationPage = ({
   }, [
     consultationId2,
     motifId,
-    cim10Id,
+    diagnosticId,
     rdvId,
     patientId,
     examenClinique,
@@ -628,7 +625,7 @@ export const ConsultationPage = ({
       }
       const resultat = await updateConsultation(valeur, {
         motif_id: motifId ?? undefined,
-        cim10_id: cim10Id ?? undefined,
+        diagnostic_id: diagnosticId ?? undefined,
         examen_clinique: examenClinique.trim() || undefined,
       });
       const valeur3 = evaluerConstantes(valeur2, patientId, valeur);
@@ -659,7 +656,7 @@ export const ConsultationPage = ({
   }, [
     lancerCreateConsultation,
     motifId,
-    cim10Id,
+    diagnosticId,
     examenClinique,
     valeur2,
     patientId,
@@ -681,7 +678,7 @@ export const ConsultationPage = ({
         const consultation = await createConsultation({
           patient_id: patientId,
           motif_id: motifId,
-          cim10_id: cim10Id,
+          diagnostic_id: diagnosticId,
           rdv_id: rdvId,
           visite_id: visiteId ?? undefined,
           examen_clinique: examenClinique.trim() || undefined,
@@ -714,7 +711,7 @@ export const ConsultationPage = ({
       }
       const resultat = await terminerConsultation(consultationId, {
         motif_id: motifId ?? undefined,
-        cim10_id: cim10Id ?? undefined,
+        diagnostic_id: diagnosticId ?? undefined,
         examen_clinique: examenClinique.trim() || undefined,
       });
       setConsultation(resultat);
@@ -735,7 +732,7 @@ export const ConsultationPage = ({
       setSaving(false);
     }
   }, [
-    cim10Id,
+    diagnosticId,
     motifId,
     consultationId2,
     patientId,
@@ -1593,17 +1590,18 @@ Motif d'acceptation (obligatoire, tracé dans l'ordonnance) :`);
                         minWidth: 0,
                       }}
                     >
-                      <ChampLabel>Diagnostic (CIM-10) · facultatif</ChampLabel>
+                      <ChampLabel>Diagnostic · facultatif</ChampLabel>
                       <DiagnosticSelect
                         value={valeur}
                         onSelect={(valeur, valeur2) => {
                           setValeur(valeur);
-                          setCim10Id(valeur2);
+                          setDiagnosticId(valeur2);
                         }}
                         autorises={autorises2}
+                        specialiteId={specialiteId}
                         disabled={valeur4}
                       />
-                      {!valeur4 && cim10Id && (
+                      {!valeur4 && diagnosticId && (
                         <div
                           style={{
                             marginTop: 4,
@@ -1616,10 +1614,10 @@ Motif d'acceptation (obligatoire, tracé dans l'ordonnance) :`);
                           }}
                         >
                           <CircleCheck size={11} />
-                          {" Diagnostic validé (CIM-10)"}
+                          {" Diagnostic validé"}
                         </div>
                       )}
-                      {!valeur4 && !cim10Id && valeur.trim() !== "" && (
+                      {!valeur4 && !diagnosticId && valeur.trim() !== "" && (
                         <div
                           style={{
                             marginTop: 4,
@@ -1628,7 +1626,7 @@ Motif d'acceptation (obligatoire, tracé dans l'ordonnance) :`);
                             fontWeight: 600,
                           }}
                         >
-                          Sélection CIM-10 non requise pour finaliser
+                          Sélection d’un diagnostic non requise pour finaliser
                         </div>
                       )}
                     </div>

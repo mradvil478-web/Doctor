@@ -9,7 +9,11 @@ export async function getListesConsultation(medecinId) {
   return {
     medecin_id: medecinId,
     motif_ids: Array.isArray(reponse?.motif_ids) ? reponse.motif_ids : [],
-    cim10_codes: Array.isArray(reponse?.cim10_codes) ? reponse.cim10_codes : [],
+    diagnostic_ids: Array.isArray(reponse?.diagnostic_ids)
+      ? reponse.diagnostic_ids
+      : Array.isArray(reponse?.cim10_codes)
+        ? reponse.cim10_codes
+        : [],
     date_maj: reponse?.date_maj ?? null,
   };
 }

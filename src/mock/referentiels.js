@@ -1,170 +1,143 @@
+import {
+  CATALOGUE_PAR_SPECIALITE,
+  MOTIFS_COMMUNS,
+} from "../data/mock/motifsDiagnostics.js";
 import { mockSpecialites } from "../data/mock/specialites.js";
+import { normaliser } from "./core.js";
 
-const LIBELLES_MOTIFS = [
-  "Douleur abdominale",
-  "Fièvre",
-  "Toux persistante",
-  "Céphalées",
-  "Contrôle tension artérielle",
-  "Renouvellement d'ordonnance",
-  "Douleur thoracique",
-  "Essoufflement",
-  "Fatigue générale",
-  "Vertiges",
-  "Douleur lombaire",
-  "Éruption cutanée",
-  "Mal de gorge",
-  "Suivi diabète",
-  "Consultation de routine",
-  "Douleur articulaire",
-  "Nausées / vomissements",
-  "Certificat médical",
-  "Vaccination",
-  "Perte de poids inexpliquée",
-];
+// Référentiels de consultation (mock) : motifs et diagnostics PAR SPÉCIALITÉ.
+// Aucun code CIM-10 n'est exposé : seules les clés techniques internes
+// (motif_id, diagnostic_id) et les libellés sont utilisés par l'interface.
 
-export const listerMotifs = () =>
-  LIBELLES_MOTIFS.map((item, index) => {
-    return {
-      motif_id: `mot-${String(index + 1).padStart(3, "0")}`,
-      libelle: item,
-      specialite_id: mockSpecialites[0]?.specialite_id ?? "spec-001",
+const NOM_SPECIALITE = new Map(
+  mockSpecialites.map((specialite) => [
+    specialite.specialite_id,
+    specialite.nom_specialite,
+  ]),
+);
+
+const numeroSpecialite = (specialiteId) =>
+  String(specialiteId ?? "").replace(/^spe-/, "") || "000";
+
+const avecOrdreAffichage = (rows) =>
+  rows.map((row, index) => ({ ...row, ordre_affichage: index + 1 }));
+
+const motifsCommunsRows = MOTIFS_COMMUNS.map((libelle, index) => ({
+  motif_id: `mot-com-${String(index + 1).padStart(3, "0")}`,
+  libelle,
+  specialite_id: null,
+  nom_specialite: "Motifs communs",
+  section_specialite: null,
+  medecin_id: null,
+  est_systeme: true,
+  actif: true,
+  ordre_affichage: index + 1,
+  nombre_utilisations: 12 + ((index * 11) % 48),
+  date_creation: "2024-09-01T08:00:00+01:00",
+  deleted_at: null,
+}));
+
+const motifsParSpecialiteRows = CATALOGUE_PAR_SPECIALITE.flatMap(
+  (entree, indexSpecialite) =>
+    entree.motifs.map((libelle, index) => ({
+      motif_id: `mot-${numeroSpecialite(entree.specialite_id)}-${String(index + 1).padStart(2, "0")}`,
+      libelle,
+      specialite_id: entree.specialite_id,
+      nom_specialite:
+        NOM_SPECIALITE.get(entree.specialite_id) ?? entree.specialite_id,
       section_specialite: null,
       medecin_id: null,
       est_systeme: true,
       actif: true,
       ordre_affichage: index + 1,
-      nombre_utilisations: 5 + ((index * 7) % 40),
+      nombre_utilisations: 3 + ((indexSpecialite * 31 + index * 7) % 42),
       date_creation: "2024-09-01T08:00:00+01:00",
       deleted_at: null,
-    };
+    })),
+);
+
+const tousLesMotifsRows = [...motifsCommunsRows, ...motifsParSpecialiteRows];
+
+// Sans argument : tous les motifs (communs puis chaque spécialité, dans
+// l'ordre du catalogue). Avec un specialite_id : les motifs de cette
+// spécialité d'abord, puis les motifs communs (dédoublonnés par libellé).
+export const listerMotifs = (specialiteId) => {
+  if (!specialiteId) {
+    return avecOrdreAffichage(tousLesMotifsRows);
+  }
+  const deLaSpecialite = motifsParSpecialiteRows.filter(
+    (motif) => motif.specialite_id === specialiteId,
+  );
+  if (deLaSpecialite.length === 0) {
+    return avecOrdreAffichage(tousLesMotifsRows);
+  }
+  const libellesDeLaSpecialite = new Set(
+    deLaSpecialite.map((motif) => motif.libelle),
+  );
+  const communsSansDoublon = motifsCommunsRows.filter(
+    (motif) => !libellesDeLaSpecialite.has(motif.libelle),
+  );
+  return avecOrdreAffichage([...deLaSpecialite, ...communsSansDoublon]);
+};
+
+const libelleDiagnostic = (entree) =>
+  typeof entree === "string" ? entree : entree.libelle;
+
+const estMdoDiagnostic = (entree) =>
+  typeof entree !== "string" && entree.est_mdo === true;
+
+const tousLesDiagnosticsRows = CATALOGUE_PAR_SPECIALITE.flatMap((entree) =>
+  entree.diagnostics.map((diagnostic, index) => ({
+    diagnostic_id: `diag-${numeroSpecialite(entree.specialite_id)}-${String(index + 1).padStart(2, "0")}`,
+    libelle: libelleDiagnostic(diagnostic),
+    specialite_id: entree.specialite_id,
+    nom_specialite:
+      NOM_SPECIALITE.get(entree.specialite_id) ?? entree.specialite_id,
+    est_mdo: estMdoDiagnostic(diagnostic),
+    actif: true,
+  })),
+);
+
+// Filtres optionnels : specialite_id, q (libellé ou nom de spécialité,
+// insensible aux accents), estMdo (booléen).
+export const listerDiagnostics = ({
+  specialiteId = null,
+  q = "",
+  estMdo = null,
+} = {}) => {
+  const terme = normaliser(String(q).trim());
+  return tousLesDiagnosticsRows.filter((diagnostic) => {
+    if (specialiteId && diagnostic.specialite_id !== specialiteId) {
+      return false;
+    }
+    if (estMdo !== null && diagnostic.est_mdo !== estMdo) {
+      return false;
+    }
+    if (
+      terme &&
+      !normaliser(diagnostic.libelle).includes(terme) &&
+      !normaliser(diagnostic.nom_specialite ?? "").includes(terme)
+    ) {
+      return false;
+    }
+    return true;
   });
+};
 
-export const DIAGNOSTICS_CIM10 = [
-  {
-    code_cim10: "I10",
-    libelle_court: "Hypertension essentielle (primitive)",
-    est_mdo: false,
-    chapitre_code: "IX",
-  },
-  {
-    code_cim10: "E11",
-    libelle_court: "Diabète sucré de type 2",
-    est_mdo: false,
-    chapitre_code: "IV",
-  },
-  {
-    code_cim10: "J06.9",
-    libelle_court: "Infection aiguë des voies respiratoires",
-    est_mdo: false,
-    chapitre_code: "X",
-  },
-  {
-    code_cim10: "J20.9",
-    libelle_court: "Bronchite aiguë, sans précision",
-    est_mdo: false,
-    chapitre_code: "X",
-  },
-  {
-    code_cim10: "J45.9",
-    libelle_court: "Asthme, sans précision",
-    est_mdo: false,
-    chapitre_code: "X",
-  },
-  {
-    code_cim10: "K29",
-    libelle_court: "Gastrite et duodénite",
-    est_mdo: false,
-    chapitre_code: "XI",
-  },
-  {
-    code_cim10: "K21",
-    libelle_court: "Reflux gastro-œsophagien",
-    est_mdo: false,
-    chapitre_code: "XI",
-  },
-  {
-    code_cim10: "K80",
-    libelle_court: "Lithiase biliaire",
-    est_mdo: false,
-    chapitre_code: "XI",
-  },
-  {
-    code_cim10: "M54.5",
-    libelle_court: "Lombalgie basse",
-    est_mdo: false,
-    chapitre_code: "XIII",
-  },
-  {
-    code_cim10: "M54.4",
-    libelle_court: "Lombo-sciatique",
-    est_mdo: false,
-    chapitre_code: "XIII",
-  },
-  {
-    code_cim10: "R51",
-    libelle_court: "Céphalée",
-    est_mdo: false,
-    chapitre_code: "XVIII",
-  },
-  {
-    code_cim10: "R10",
-    libelle_court: "Douleur abdominale et pelvienne",
-    est_mdo: false,
-    chapitre_code: "XVIII",
-  },
-  {
-    code_cim10: "R05",
-    libelle_court: "Toux",
-    est_mdo: false,
-    chapitre_code: "XVIII",
-  },
-  {
-    code_cim10: "J02",
-    libelle_court: "Pharyngite aiguë",
-    est_mdo: false,
-    chapitre_code: "X",
-  },
-  {
-    code_cim10: "A09",
-    libelle_court: "Gastro-entérite et colite d’origine infectieuse",
-    est_mdo: false,
-    chapitre_code: "I",
-  },
-  {
-    code_cim10: "A01",
-    libelle_court: "Fièvres typhoïdes et paratyphoïdes",
-    est_mdo: true,
-    chapitre_code: "I",
-  },
-  {
-    code_cim10: "A00",
-    libelle_court: "Choléra",
-    est_mdo: true,
-    chapitre_code: "I",
-  },
-  {
-    code_cim10: "A37",
-    libelle_court: "Coqueluche",
-    est_mdo: true,
-    chapitre_code: "I",
-  },
-  {
-    code_cim10: "A80",
-    libelle_court: "Polomyélite aiguë",
-    est_mdo: true,
-    chapitre_code: "I",
-  },
-  {
-    code_cim10: "B54",
-    libelle_court: "Paludisme, sans précision",
-    est_mdo: true,
-    chapitre_code: "I",
-  },
-];
-
-export const toDiagnosticsApi = (valeur = DIAGNOSTICS_CIM10) =>
-  valeur.map((item, index) => ({
-    cim10_id: `cim-${String(index + 1).padStart(3, "0")}`,
-    ...item,
-  }));
+// Même filtre que listerDiagnostics, avec pagination (limit/offset).
+export const rechercherDiagnostics = ({
+  specialiteId = null,
+  q = "",
+  estMdo = null,
+  limit = null,
+  offset = 0,
+} = {}) => {
+  const filtres = listerDiagnostics({ specialiteId, q, estMdo });
+  const total = filtres.length;
+  const debut = Number.isFinite(offset) && offset > 0 ? offset : 0;
+  const rows =
+    limit === null
+      ? filtres.slice(debut)
+      : filtres.slice(debut, debut + limit);
+  return { total, rows };
+};

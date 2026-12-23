@@ -17,7 +17,7 @@ import {
   getListesConsultation,
   updateListesConsultation,
 } from "../../services/listesConsultationApi.js";
-import { getMotifs, searchActes } from "../../services/motifsApi.js";
+import { getMotifs, searchDiagnostics } from "../../services/motifsApi.js";
 
 const listeButtonBase = {
   display: "inline-flex",
@@ -103,6 +103,31 @@ const listeBadgeStyle = {
   fontSize: "var(--text-xs)",
   fontWeight: 700,
   fontVariantNumeric: "tabular-nums",
+};
+
+const groupeTitreStyle = {
+  padding: "8px 6px 2px",
+  fontSize: "var(--text-xs)",
+  fontWeight: 800,
+  textTransform: "uppercase",
+  letterSpacing: "0.06em",
+  color: "var(--color-text-muted)",
+};
+
+// Regroupe les éléments par spécialité (ordre de première apparition conservé).
+const grouperParSpecialite = (items) => {
+  const groupes = [];
+  const index = new Map();
+  for (const item of items) {
+    const nom = item.nom_specialite ?? "Sans spécialité";
+    if (!index.has(nom)) {
+      const groupe = { nom, items: [] };
+      index.set(nom, groupe);
+      groupes.push(groupe);
+    }
+    index.get(nom).items.push(item);
+  }
+  return groupes;
 };
 
 const ListeSelection = ({
@@ -262,7 +287,7 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
   const [motifs, setMotifs] = useState([]);
   const [lignes, setLignes] = useState([]);
   const [motifIds, setMotifIds] = useState([]);
-  const [cim10Codes, setCim10Codes] = useState([]);
+  const [diagnosticIds, setDiagnosticIds] = useState([]);
   const [selectionInitiale, setSelectionInitiale] = useState({
     m: [],
     c: [],
@@ -280,7 +305,7 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
     try {
       const [motifs, actes2, listesConsultation] = await Promise.all([
         getMotifs(),
-        searchActes({
+        searchDiagnostics({
           actif: true,
           limit: 1000,
         }),
@@ -289,18 +314,18 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
       setMotifs(motifs);
       setLignes(actes2.rows);
       const ensemble = new Set(motifs.map((motif) => motif.motif_id));
-      const ensemble2 = new Set(actes2.rows.map((ligne) => ligne.code_cim10));
+      const ensemble2 = new Set(actes2.rows.map((ligne) => ligne.diagnostic_id));
       const motifIdsFiltres = listesConsultation.motif_ids.filter((motifId) =>
         ensemble.has(motifId),
       );
-      const cim10CodesFiltres = listesConsultation.cim10_codes.filter(
-        (cim10Code) => ensemble2.has(cim10Code),
+      const diagnosticIdsFiltres = listesConsultation.diagnostic_ids.filter(
+        (diagnosticId) => ensemble2.has(diagnosticId),
       );
       setMotifIds(motifIdsFiltres);
-      setCim10Codes(cim10CodesFiltres);
+      setDiagnosticIds(diagnosticIdsFiltres);
       setSelectionInitiale({
         m: motifIdsFiltres,
-        c: cim10CodesFiltres,
+        c: diagnosticIdsFiltres,
       });
     } catch (error) {
       setMessage(error.message);
@@ -317,7 +342,7 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
   const getSignature = (valeur) => [...valeur].sort().join("|");
   const condition =
     getSignature(motifIds) !== getSignature(selectionInitiale.m) ||
-    getSignature(cim10Codes) !== getSignature(selectionInitiale.c);
+    getSignature(diagnosticIds) !== getSignature(selectionInitiale.c);
   const basculerSelection = (valeur, identifiant) =>
     valeur.includes(identifiant)
       ? valeur.filter((item) => item !== identifiant)
@@ -328,17 +353,17 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
       try {
         const resultat = await updateListesConsultation(medecinId, {
           motif_ids: motifIds,
-          cim10_codes: cim10Codes,
+          diagnostic_ids: diagnosticIds,
         });
         setSelectionInitiale({
           m: resultat.motif_ids,
-          c: resultat.cim10_codes,
+          c: resultat.diagnostic_ids,
         });
         setMotifIds(resultat.motif_ids);
-        setCim10Codes(resultat.cim10_codes);
+        setDiagnosticIds(resultat.diagnostic_ids);
         toast.success(
           "Listes enregistrées",
-          `${resultat.motif_ids.length} motif${resultat.motif_ids.length > 1 ? "s" : ""} · ${resultat.cim10_codes.length} diagnostic${resultat.cim10_codes.length > 1 ? "s" : ""} — appliqués à l’onglet Consultation.`,
+          `${resultat.motif_ids.length} motif${resultat.motif_ids.length > 1 ? "s" : ""} · ${resultat.diagnostic_ids.length} diagnostic${resultat.diagnostic_ids.length > 1 ? "s" : ""} — appliqués à l’onglet Consultation.`,
         );
       } catch (error) {
         toast.error(
@@ -358,8 +383,10 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
   const motifsFiltres = useMemo(() => {
     const resultat = normaliserTexteListe(query.trim());
     return resultat
-      ? motifs.filter((motif) =>
-          normaliserTexteListe(motif.libelle).includes(resultat),
+      ? motifs.filter(
+          (motif) =>
+            normaliserTexteListe(motif.libelle).includes(resultat) ||
+            normaliserTexteListe(motif.nom_specialite ?? "").includes(resultat),
         )
       : motifs;
   }, [motifs, query]);
@@ -368,8 +395,8 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
     return resultat
       ? lignes.filter(
           (ligne) =>
-            normaliserTexteListe(ligne.code_cim10).includes(resultat) ||
-            normaliserTexteListe(ligne.libelle_court).includes(resultat),
+            normaliserTexteListe(ligne.libelle).includes(resultat) ||
+            normaliserTexteListe(ligne.nom_specialite ?? "").includes(resultat),
         )
       : lignes;
   }, [lignes, query2]);
@@ -543,42 +570,49 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
                 {" »."}
               </div>
             )}
-            {motifsFiltres.map((motif) => (
-              <div
-                key={motif.motif_id}
-                style={{
-                  padding: "4px 6px",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              >
-                <Checkbox
-                  size="sm"
-                  checked={motifIds.includes(motif.motif_id)}
-                  onChange={() =>
-                    setMotifIds((prev) =>
-                      basculerSelection(prev, motif.motif_id),
-                    )
-                  }
-                  label={motif.libelle}
-                  disabled={busy}
-                />
+            {grouperParSpecialite(motifsFiltres).map((groupe) => (
+              <div key={groupe.nom}>
+                <div style={groupeTitreStyle}>
+                  {groupe.nom} · {groupe.items.length}
+                </div>
+                {groupe.items.map((motif) => (
+                  <div
+                    key={motif.motif_id}
+                    style={{
+                      padding: "4px 6px",
+                      borderRadius: "var(--radius-sm)",
+                    }}
+                  >
+                    <Checkbox
+                      size="sm"
+                      checked={motifIds.includes(motif.motif_id)}
+                      onChange={() =>
+                        setMotifIds((prev) =>
+                          basculerSelection(prev, motif.motif_id),
+                        )
+                      }
+                      label={motif.libelle}
+                      disabled={busy}
+                    />
+                  </div>
+                ))}
               </div>
             ))}
           </ListeSelection>
           <ListeSelection
-            titre="Diagnostics (CIM-10)"
+            titre="Diagnostics"
             icon={Activity}
             total={lignes.length}
-            selection={cim10Codes}
+            selection={diagnosticIds}
             query={query2}
             onQuery={setQuery2}
-            placeholder="Filtrer par code ou libellé…"
+            placeholder="Filtrer les diagnostics…"
             vide="Aucun diagnostic disponible."
             busy={busy}
             onTout={() =>
-              setCim10Codes(lignes.map((ligne) => ligne.code_cim10))
+              setDiagnosticIds(lignes.map((ligne) => ligne.diagnostic_id))
             }
-            onRien={() => setCim10Codes([])}
+            onRien={() => setDiagnosticIds([])}
           >
             {diagnosticsFiltres.length === 0 && (
               <div
@@ -594,25 +628,34 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
                 {" »."}
               </div>
             )}
-            {diagnosticsFiltres.map((diagnostic) => (
-              <div
-                key={diagnostic.code_cim10}
-                style={{
-                  padding: "4px 6px",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              >
-                <Checkbox
-                  size="sm"
-                  checked={cim10Codes.includes(diagnostic.code_cim10)}
-                  onChange={() =>
-                    setCim10Codes((prev) =>
-                      basculerSelection(prev, diagnostic.code_cim10),
-                    )
-                  }
-                  label={`${diagnostic.code_cim10} — ${diagnostic.libelle_court}`}
-                  disabled={busy}
-                />
+            {grouperParSpecialite(diagnosticsFiltres).map((groupe) => (
+              <div key={groupe.nom}>
+                <div style={groupeTitreStyle}>
+                  {groupe.nom} · {groupe.items.length}
+                </div>
+                {groupe.items.map((diagnostic) => (
+                  <div
+                    key={diagnostic.diagnostic_id}
+                    style={{
+                      padding: "4px 6px",
+                      borderRadius: "var(--radius-sm)",
+                    }}
+                  >
+                    <Checkbox
+                      size="sm"
+                      checked={diagnosticIds.includes(
+                        diagnostic.diagnostic_id,
+                      )}
+                      onChange={() =>
+                        setDiagnosticIds((prev) =>
+                          basculerSelection(prev, diagnostic.diagnostic_id),
+                        )
+                      }
+                      label={diagnostic.libelle}
+                      disabled={busy}
+                    />
+                  </div>
+                ))}
               </div>
             ))}
           </ListeSelection>
@@ -634,7 +677,7 @@ export const ListesConsultationPage = ({ medecinId, isMobile }) => {
               type="button"
               onClick={() => {
                 setMotifIds(selectionInitiale.m);
-                setCim10Codes(selectionInitiale.c);
+                setDiagnosticIds(selectionInitiale.c);
               }}
               disabled={busy}
               style={listeSecondaryButton}

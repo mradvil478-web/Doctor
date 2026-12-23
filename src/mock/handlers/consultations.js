@@ -108,7 +108,7 @@ function toConsultationApi(medecin) {
       listerMotifs().find((motif) => motif.motif_id === medecin.motif_id)
         ?.libelle ??
       null,
-    code_cim10: medecin.code_cim10 ?? medecin.diagnostic_code ?? null,
+    diagnostic_id: medecin.diagnostic_id ?? medecin.cim10_id ?? null,
     diagnostic_libelle:
       medecin.diagnostic_libelle ?? medecin.diagnostic ?? null,
     est_mdo: medecin.est_mdo ?? null,
@@ -205,7 +205,7 @@ post("/api/v1/consultations", (req) => {
     patient_id: body.patient_id,
     medecin_id: medecinByUtilisateur?.medecin_id ?? "med-001",
     motif_id: body.motif_id,
-    cim10_id: body.cim10_id ?? null,
+    diagnostic_id: body.diagnostic_id ?? body.cim10_id ?? null,
     examen_clinique: body.examen_clinique ?? null,
     date_consultation: new Date().toISOString(),
     date_creation: new Date().toISOString(),
@@ -255,8 +255,9 @@ post("/api/v1/consultations/:id/terminer", (req) => {
   if (body.motif_id) {
     consultation.motif_id = body.motif_id;
   }
-  if (body.cim10_id) {
-    consultation.cim10_id = body.cim10_id;
+  const diagnosticId = body.diagnostic_id ?? body.cim10_id;
+  if (diagnosticId) {
+    consultation.diagnostic_id = diagnosticId;
   }
   if (body.examen_clinique !== undefined) {
     consultation.examen_clinique = body.examen_clinique;
@@ -403,8 +404,9 @@ patch("/api/v1/consultations/:id", (req) => {
   if (body.motif_id) {
     consultation.motif_id = body.motif_id;
   }
-  if (body.cim10_id !== undefined) {
-    consultation.cim10_id = body.cim10_id;
+  const diagnosticId2 = body.diagnostic_id ?? body.cim10_id;
+  if (diagnosticId2 !== undefined) {
+    consultation.diagnostic_id = diagnosticId2;
   }
   if (body.examen_clinique !== undefined) {
     consultation.examen_clinique = body.examen_clinique;

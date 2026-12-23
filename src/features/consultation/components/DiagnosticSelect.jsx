@@ -1,57 +1,87 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Stethoscope } from "lucide-react";
-import { searchActes } from "../../../services/motifsApi.js";
+import { searchDiagnostics } from "../../../services/motifsApi.js";
 
+const normaliserTexte = (texte) =>
+  texte
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+// Liste de diagnostics en libellés uniquement (aucun code CIM-10).
+// Trois modes :
+// - autorises : seuls les diagnostics cochés dans « Mes listes » sont proposés
+// - specialiteId : les diagnostics de la spécialité du médecin sont proposés
+// - sinon : recherche libre dans tout le catalogue (à partir de 2 caractères)
+// La saisie libre reste toujours possible.
 export const DiagnosticSelect = ({
   value,
   onSelect,
   autorises = [],
+  specialiteId = null,
   disabled = false,
 }) => {
   const [texte, setTexte] = useState(value);
   const [ouvert, setOuvert] = useState(false);
   const [indexActif, setIndexActif] = useState(0);
-  const [lignes, setLignes] = useState([]);
+  const [lignesAutorisees, setLignesAutorisees] = useState([]);
+  const [lignesSpecialite, setLignesSpecialite] = useState([]);
+  const [lignesRecherche, setLignesRecherche] = useState([]);
   const [recherche, setRecherche] = useState(false);
   const conteneurRef = useRef(null);
-  const valeurRef = useRef(null);
-  const texte2 = autorises.join("|");
-  const [lignes2, setLignes2] = useState([]);
+  const annulationRef = useRef(null);
   const aAutorises = autorises.length > 0;
+  const cleAutorises = autorises.join("|");
+
   useEffect(() => {
     setTexte(value);
   }, [value]);
+
   useEffect(() => {
     if (!aAutorises) {
-      setLignes2([]);
+      setLignesAutorisees([]);
       return;
     }
     let annule = false;
-    searchActes({
-      actif: true,
-      limit: 1000,
-    })
+    searchDiagnostics({ actif: true, limit: 1000 })
       .then((resultat) => {
         if (!annule) {
-          setLignes2(resultat.rows);
+          setLignesAutorisees(resultat.rows);
         }
       })
       .catch(() => {
         if (!annule) {
-          setLignes2([]);
+          setLignesAutorisees([]);
         }
       });
     return () => {
       annule = true;
     };
-  }, [aAutorises, texte2]);
-  const diagnosticsAutorises = useMemo(() => {
-    if (!aAutorises) {
-      return [];
+  }, [aAutorises, cleAutorises]);
+
+  useEffect(() => {
+    if (aAutorises || !specialiteId) {
+      setLignesSpecialite([]);
+      return;
     }
-    const ensemble = new Set(autorises);
-    return lignes2.filter((ligne) => ensemble.has(ligne.code_cim10));
-  }, [lignes2, texte2, aAutorises]);
+    let annule = false;
+    searchDiagnostics({ specialiteId, actif: true, limit: 500 })
+      .then((resultat) => {
+        if (!annule) {
+          setLignesSpecialite(resultat.rows);
+        }
+      })
+      .catch(() => {
+        if (!annule) {
+          setLignesSpecialite([]);
+        }
+      });
+    return () => {
+      annule = true;
+    };
+  }, [aAutorises, specialiteId]);
+
   useEffect(() => {
     const onMousedown = (event) => {
       if (
@@ -64,25 +94,27 @@ export const DiagnosticSelect = ({
     document.addEventListener("mousedown", onMousedown);
     return () => document.removeEventListener("mousedown", onMousedown);
   }, []);
+
   useEffect(
     () => () => {
-      valeurRef.current?.();
+      annulationRef.current?.();
     },
     [],
   );
-  const chargerActes = (texte) => {
-    setTexte(texte);
+
+  const chargerActes = (nouveauTexte) => {
+    setTexte(nouveauTexte);
     setOuvert(true);
     setIndexActif(0);
-    onSelect(texte, null);
-    valeurRef.current?.();
-    if (aAutorises) {
-      setLignes([]);
+    onSelect(nouveauTexte, null);
+    annulationRef.current?.();
+    if (aAutorises || specialiteId) {
+      setLignesRecherche([]);
       setRecherche(false);
       return;
     }
-    if (texte.trim().length < 2) {
-      setLignes([]);
+    if (nouveauTexte.trim().length < 2) {
+      setLignesRecherche([]);
       setRecherche(false);
       return;
     }
@@ -90,54 +122,70 @@ export const DiagnosticSelect = ({
     let annule = false;
     const timer = setTimeout(async () => {
       try {
-        const actes2 = await searchActes({
-          q: texte.trim(),
+        const resultat = await searchDiagnostics({
+          q: nouveauTexte.trim(),
           actif: true,
           limit: 50,
         });
         if (!annule) {
-          setLignes(actes2.rows);
+          setLignesRecherche(resultat.rows);
           setRecherche(false);
         }
       } catch {
         if (!annule) {
-          setLignes([]);
+          setLignesRecherche([]);
           setRecherche(false);
         }
       }
     }, 300);
-    valeurRef.current = () => {
+    annulationRef.current = () => {
       annule = true;
       clearTimeout(timer);
     };
   };
-  const choisir = (valeur) => {
-    const texte = `${valeur.code_cim10} — ${valeur.libelle_court}`;
-    setTexte(texte);
+
+  const diagnosticsAutorises = useMemo(() => {
+    if (!aAutorises) {
+      return [];
+    }
+    const ensemble = new Set(autorises);
+    return lignesAutorisees.filter((ligne) =>
+      ensemble.has(ligne.diagnostic_id),
+    );
+  }, [lignesAutorisees, cleAutorises, aAutorises]);
+
+  const texteNormalise = normaliserTexte(texte);
+  const listeBase = aAutorises
+    ? diagnosticsAutorises
+    : specialiteId
+      ? lignesSpecialite
+      : lignesRecherche;
+  const listeAffichee =
+    texteNormalise === ""
+      ? listeBase
+      : listeBase.filter(
+          (diagnostic) =>
+            normaliserTexte(diagnostic.libelle).includes(texteNormalise) ||
+            normaliserTexte(diagnostic.nom_specialite ?? "").includes(
+              texteNormalise,
+            ),
+        );
+  const afficherSpecialite =
+    new Set(listeAffichee.map((diagnostic) => diagnostic.nom_specialite))
+      .size > 1;
+  const aucunResultat =
+    ouvert &&
+    !recherche &&
+    texteNormalise !== "" &&
+    listeAffichee.length === 0 &&
+    (aAutorises || specialiteId || texte.trim().length >= 2);
+
+  const choisir = (diagnostic) => {
+    setTexte(diagnostic.libelle);
     setOuvert(false);
-    onSelect(texte, valeur.cim10_id);
+    onSelect(diagnostic.libelle, diagnostic.diagnostic_id);
   };
-  const texte3 = texte
-    .trim()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-  const diagnosticsAutorises2 = aAutorises
-    ? texte3 === ""
-      ? diagnosticsAutorises
-      : diagnosticsAutorises.filter(
-          (diagnosticsAutorise) =>
-            diagnosticsAutorise.code_cim10.toLowerCase().includes(texte3) ||
-            diagnosticsAutorise.libelle_court
-              .normalize("NFD")
-              .replace(/[\u0300-\u036f]/g, "")
-              .toLowerCase()
-              .includes(texte3),
-        )
-    : lignes;
-  const aucunResultat = aAutorises
-    ? ouvert && texte3 !== "" && diagnosticsAutorises2.length === 0
-    : ouvert && !recherche && texte.trim().length >= 2 && lignes.length === 0;
+
   return (
     <div
       ref={conteneurRef}
@@ -181,12 +229,17 @@ export const DiagnosticSelect = ({
           placeholder={
             aAutorises
               ? "Choisir un diagnostic de votre liste…"
-              : "Rechercher un diagnostic CIM-10…"
+              : specialiteId
+                ? "Choisir un diagnostic de votre spécialité…"
+                : "Rechercher un diagnostic…"
           }
           disabled={disabled}
           onChange={(event) => chargerActes(event.target.value)}
           onFocus={() => {
-            if (!disabled && (aAutorises || lignes.length > 0)) {
+            if (
+              !disabled &&
+              (aAutorises || specialiteId || lignesRecherche.length > 0)
+            ) {
               setOuvert(true);
             }
           }}
@@ -195,20 +248,16 @@ export const DiagnosticSelect = ({
               event.preventDefault();
               setOuvert(true);
               setIndexActif((prev) =>
-                Math.min(prev + 1, diagnosticsAutorises2.length - 1),
+                Math.min(prev + 1, listeAffichee.length - 1),
               );
             } else {
               if (event.key === "ArrowUp") {
                 event.preventDefault();
                 setIndexActif((prev) => Math.max(prev - 1, 0));
               } else {
-                if (
-                  event.key === "Enter" &&
-                  ouvert &&
-                  diagnosticsAutorises2[indexActif]
-                ) {
+                if (event.key === "Enter" && ouvert && listeAffichee[indexActif]) {
                   event.preventDefault();
-                  choisir(diagnosticsAutorises2[indexActif]);
+                  choisir(listeAffichee[indexActif]);
                 } else {
                   if (event.key === "Escape") {
                     setOuvert(false);
@@ -236,7 +285,7 @@ export const DiagnosticSelect = ({
           }}
         />
       </div>
-      {ouvert && diagnosticsAutorises2.length > 0 && (
+      {ouvert && listeAffichee.length > 0 && (
         <div
           className="dropdown-panel"
           style={{
@@ -249,14 +298,14 @@ export const DiagnosticSelect = ({
           }}
         >
           <div className="dropdown-panel__list scroll-thin-auto">
-            {diagnosticsAutorises2.map((diagnosticsAutorise, index) => (
+            {listeAffichee.map((diagnostic, index) => (
               <button
-                key={diagnosticsAutorise.cim10_id}
+                key={diagnostic.diagnostic_id}
                 type="button"
                 className={`dropdown-row dropdown-row--normal${index === indexActif ? " dropdown-row--highlighted" : ""}`}
                 onMouseEnter={() => setIndexActif(index)}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choisir(diagnosticsAutorise)}
+                onClick={() => choisir(diagnostic)}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -266,24 +315,29 @@ export const DiagnosticSelect = ({
               >
                 <span
                   style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    color: "var(--color-primary)",
-                    fontFamily: "var(--font-mono)",
-                    flexShrink: 0,
-                  }}
-                >
-                  {diagnosticsAutorise.code_cim10}
-                </span>
-                <span
-                  style={{
                     flex: 1,
                     minWidth: 0,
                   }}
                 >
-                  {diagnosticsAutorise.libelle_court}
+                  {diagnostic.libelle}
                 </span>
-                {diagnosticsAutorise.est_mdo && (
+                {afficherSpecialite && diagnostic.nom_specialite && (
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 600,
+                      color: "var(--color-text-faint)",
+                      flexShrink: 0,
+                      maxWidth: 150,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {diagnostic.nom_specialite}
+                  </span>
+                )}
+                {diagnostic.est_mdo && (
                   <span
                     style={{
                       fontSize: 10,
@@ -325,15 +379,21 @@ export const DiagnosticSelect = ({
           >
             {aAutorises ? (
               <>
-                {"Aucun diagnostic de votre liste pour «\xA0"}
+                {"Aucun diagnostic de votre liste pour « "}
                 {texte}
-                {"\xA0» — la saisie libre reste possible."}
+                {" » — la saisie libre reste possible."}
+              </>
+            ) : specialiteId ? (
+              <>
+                {"Aucun diagnostic de cette spécialité pour « "}
+                {texte}
+                {" » — la saisie libre reste possible."}
               </>
             ) : (
               <>
-                {"Aucun diagnostic trouvé pour «\xA0"}
+                {"Aucun diagnostic trouvé pour « "}
                 {texte}
-                {"\xA0»"}
+                {" »"}
               </>
             )}
           </div>
