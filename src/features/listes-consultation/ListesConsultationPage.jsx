@@ -250,15 +250,14 @@ const ListeSelection = ({
           style={listeSearchInputStyle}
         />
       </div>
+      {/* Pas de défilement interne : la liste se déploie en entier et
+          seule la page défile (une seule barre de défilement). */}
       <div
-        className="scroll-thin-auto"
         style={{
           display: "flex",
           flexDirection: "column",
           gap: 2,
-          maxHeight: 380,
-          overflowY: "auto",
-          minHeight: 120,
+          flex: 1,
           border: "1px solid var(--color-border-subtle)",
           borderRadius: "var(--radius-md)",
           padding: "var(--spacing-2)",
@@ -569,7 +568,7 @@ export const ListesConsultationPage = ({
             display: "grid",
             gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))",
             gap: "var(--spacing-4)",
-            alignItems: "start",
+            alignItems: "stretch",
           }}
         >
           <ListeSelection
