@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { MOTIFS_PAR_DEFAUT } from "../consultationUtils.js";
+import { useFlipDropdown } from "./useFlipDropdown.js";
 
 export const MotifSelect = ({ value, onSelect, motifs, disabled = false }) => {
   const [ouvert, setOuvert] = useState(false);
   const [indexActif, setIndexActif] = useState(0);
   const conteneurRef = useRef(null);
+  const { versLeHaut, hauteurMax } = useFlipDropdown(ouvert, conteneurRef, 260);
   useEffect(() => {
     const onMousedown = (event) => {
       if (
@@ -132,17 +134,21 @@ export const MotifSelect = ({ value, onSelect, motifs, disabled = false }) => {
           />
         )}
       </div>
-      {/* Liste déployée dans le flux (jamais en superposition) : elle
-          pousse le contenu suivant au lieu de le recouvrir ou d'être
-          rognée par la barre d'actions en bas de la colonne. */}
+      {/* Liste positionnée par rapport au champ, basculée vers le haut
+          s'il n'y a pas assez de place au-dessus de la barre d'actions
+          en bas de la colonne : jamais rognée par le bas de l'écran. */}
       {ouvert && motifsMappes3.length > 0 && (
         <div
           className="dropdown-panel"
           style={{
-            marginTop: 4,
-            width: "100%",
-            boxSizing: "border-box",
-            maxHeight: 260,
+            position: "absolute",
+            left: 0,
+            right: 0,
+            zIndex: "var(--z-popover)",
+            ...(versLeHaut
+              ? { bottom: "calc(100% + 4px)" }
+              : { top: "calc(100% + 4px)" }),
+            maxHeight: hauteurMax,
           }}
         >
           <div className="dropdown-panel__list scroll-thin-auto">

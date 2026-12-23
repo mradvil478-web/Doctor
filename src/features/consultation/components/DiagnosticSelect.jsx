@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Stethoscope } from "lucide-react";
 import { searchDiagnostics } from "../../../services/motifsApi.js";
+import { useFlipDropdown } from "./useFlipDropdown.js";
 
 const normaliserTexte = (texte) =>
   texte
@@ -31,6 +32,7 @@ export const DiagnosticSelect = ({
   const [recherche, setRecherche] = useState(false);
   const conteneurRef = useRef(null);
   const annulationRef = useRef(null);
+  const { versLeHaut, hauteurMax } = useFlipDropdown(ouvert, conteneurRef, 280);
   const aAutorises = autorises.length > 0;
   const cleAutorises = autorises.join("|");
 
@@ -285,17 +287,21 @@ export const DiagnosticSelect = ({
           }}
         />
       </div>
-      {/* Liste déployée dans le flux (jamais en superposition) : elle
-          pousse le contenu suivant au lieu de le recouvrir ou d'être
-          rognée par la barre d'actions en bas de la colonne. */}
+      {/* Liste positionnée par rapport au champ, basculée vers le haut
+          s'il n'y a pas assez de place au-dessus de la barre d'actions
+          en bas de la colonne : jamais rognée par le bas de l'écran. */}
       {ouvert && listeAffichee.length > 0 && (
         <div
           className="dropdown-panel"
           style={{
-            marginTop: 4,
-            width: "100%",
-            boxSizing: "border-box",
-            maxHeight: 280,
+            position: "absolute",
+            left: 0,
+            right: 0,
+            zIndex: "var(--z-popover)",
+            ...(versLeHaut
+              ? { bottom: "calc(100% + 4px)" }
+              : { top: "calc(100% + 4px)" }),
+            maxHeight: hauteurMax,
           }}
         >
           <div className="dropdown-panel__list scroll-thin-auto">
@@ -363,9 +369,13 @@ export const DiagnosticSelect = ({
         <div
           className="dropdown-panel"
           style={{
-            marginTop: 4,
-            width: "100%",
-            boxSizing: "border-box",
+            position: "absolute",
+            left: 0,
+            right: 0,
+            zIndex: "var(--z-popover)",
+            ...(versLeHaut
+              ? { bottom: "calc(100% + 4px)" }
+              : { top: "calc(100% + 4px)" }),
           }}
         >
           <div
