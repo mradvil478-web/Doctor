@@ -400,7 +400,6 @@ post("/api/v1/facturation/actes", (req) => {
     code_acte: String(body.code_acte ?? "").trim() || null,
     nom_acte: nomActe,
     description: body.description ?? null,
-    duree_estimee_min: body.duree_estimee_min ?? null,
     tarif_base: tarifBase,
     tva_applicable: false,
     taux_tva_pct: 0,

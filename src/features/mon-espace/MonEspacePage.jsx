@@ -52,7 +52,6 @@ export const MonEspacePage = ({
   const [acteNom, setActeNom] = useState("");
   const [codeActe, setCodeActe] = useState("");
   const [acteTarif, setActeTarif] = useState("");
-  const [acteDuree, setActeDuree] = useState("");
   const [preferences, setPreferences] = useState(() =>
     lirePreferences(utilisateurId),
   );
@@ -118,13 +117,6 @@ export const MonEspacePage = ({
     setActeNom(acte === "new" ? "" : acte.nom_acte);
     setCodeActe(acte === "new" ? "" : (acte.code_acte ?? ""));
     setActeTarif(acte === "new" ? "" : String(acte.tarif_base));
-    setActeDuree(
-      acte === "new"
-        ? ""
-        : acte.duree_estimee_min != null
-          ? String(acte.duree_estimee_min)
-          : "",
-    );
   };
   const lancerCreerActe = async () => {
     if (!medecinId) {
@@ -145,7 +137,6 @@ export const MonEspacePage = ({
       code_acte: codeActe.trim() || undefined,
       tarif_base: Math.round(acteTarif2 * 100) / 100,
       medecin_id: medecinId,
-      duree_estimee_min: acteDuree ? parseInt(acteDuree, 10) : undefined,
     };
     setEnregistrement(true);
     try {
@@ -469,16 +460,6 @@ export const MonEspacePage = ({
                         </span>
                       ) : null}
                     </div>
-                    <div
-                      style={{
-                        fontSize: "var(--text-xs)",
-                        color: "var(--color-text-faint)",
-                      }}
-                    >
-                      {acte.duree_estimee_min
-                        ? `${acte.duree_estimee_min} min`
-                        : "Durée non renseignée"}
-                    </div>
                   </div>
                   <span
                     style={{
@@ -759,21 +740,6 @@ export const MonEspacePage = ({
                   style={espaceInputStyle}
                 />
               </div>
-            </div>
-            <div>
-              <label style={espaceLabelStyle} htmlFor="acte-duree">
-                Durée estimée (min, optionnel)
-              </label>
-              <input
-                id="acte-duree"
-                type="number"
-                min={0}
-                step="5"
-                value={acteDuree}
-                onChange={(event) => setActeDuree(event.target.value)}
-                placeholder="Ex : 20"
-                style={espaceInputStyle}
-              />
             </div>
             <div
               style={{
