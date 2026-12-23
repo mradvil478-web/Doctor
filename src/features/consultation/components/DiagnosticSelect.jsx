@@ -285,15 +285,16 @@ export const DiagnosticSelect = ({
           }}
         />
       </div>
+      {/* Liste déployée dans le flux (jamais en superposition) : elle
+          pousse le contenu suivant au lieu de le recouvrir ou d'être
+          rognée par la barre d'actions en bas de la colonne. */}
       {ouvert && listeAffichee.length > 0 && (
         <div
           className="dropdown-panel"
           style={{
-            position: "absolute",
-            top: "calc(100% + 4px)",
-            left: 0,
-            right: 0,
-            zIndex: "var(--z-popover)",
+            marginTop: 4,
+            width: "100%",
+            boxSizing: "border-box",
             maxHeight: 280,
           }}
         >
@@ -362,11 +363,9 @@ export const DiagnosticSelect = ({
         <div
           className="dropdown-panel"
           style={{
-            position: "absolute",
-            top: "calc(100% + 4px)",
-            left: 0,
-            right: 0,
-            zIndex: "var(--z-popover)",
+            marginTop: 4,
+            width: "100%",
+            boxSizing: "border-box",
           }}
         >
           <div
