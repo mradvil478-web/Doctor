@@ -1402,6 +1402,7 @@
     flex-direction: column;
     display: flex;
     overflow-y: auto;
+    min-height: 0;
   }
   .dropdown-panel__divider {
     background: var(--color-border-subtle);

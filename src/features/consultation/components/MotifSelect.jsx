@@ -7,7 +7,8 @@ export const MotifSelect = ({ value, onSelect, motifs, disabled = false }) => {
   const [ouvert, setOuvert] = useState(false);
   const [indexActif, setIndexActif] = useState(0);
   const conteneurRef = useRef(null);
-  const { versLeHaut, hauteurMax } = useFlipDropdown(ouvert, conteneurRef, 260);
+  const champRef = useRef(null);
+  const { versLeHaut, hauteurMax } = useFlipDropdown(ouvert, champRef, 260);
   useEffect(() => {
     const onMousedown = (event) => {
       if (
@@ -41,6 +42,7 @@ export const MotifSelect = ({ value, onSelect, motifs, disabled = false }) => {
       }}
     >
       <div
+        ref={champRef}
         style={{
           position: "relative",
           display: "flex",
@@ -134,20 +136,25 @@ export const MotifSelect = ({ value, onSelect, motifs, disabled = false }) => {
           />
         )}
       </div>
-      {/* Liste positionnée par rapport au champ, basculée vers le haut
-          s'il n'y a pas assez de place au-dessus de la barre d'actions
-          en bas de la colonne : jamais rognée par le bas de l'écran. */}
+      {/* Liste dans le flux vers le bas (pousse le contenu, aucune
+          superposition, hauteur limitée à la place au-dessus de la
+          barre d'actions). Bascule vers le haut en superposition
+          uniquement s'il n'y a pas assez de place en bas. */}
       {ouvert && motifsMappes3.length > 0 && (
         <div
           className="dropdown-panel"
           style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            zIndex: "var(--z-popover)",
+            width: "100%",
+            boxSizing: "border-box",
             ...(versLeHaut
-              ? { bottom: "calc(100% + 4px)" }
-              : { top: "calc(100% + 4px)" }),
+              ? {
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  bottom: "calc(100% + 4px)",
+                  zIndex: "var(--z-popover)",
+                }
+              : { marginTop: 4 }),
             maxHeight: hauteurMax,
           }}
         >

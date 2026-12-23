@@ -32,7 +32,8 @@ export const DiagnosticSelect = ({
   const [recherche, setRecherche] = useState(false);
   const conteneurRef = useRef(null);
   const annulationRef = useRef(null);
-  const { versLeHaut, hauteurMax } = useFlipDropdown(ouvert, conteneurRef, 280);
+  const champRef = useRef(null);
+  const { versLeHaut, hauteurMax } = useFlipDropdown(ouvert, champRef, 280);
   const aAutorises = autorises.length > 0;
   const cleAutorises = autorises.join("|");
 
@@ -196,6 +197,7 @@ export const DiagnosticSelect = ({
       }}
     >
       <div
+        ref={champRef}
         style={{
           position: "relative",
           display: "flex",
@@ -287,20 +289,25 @@ export const DiagnosticSelect = ({
           }}
         />
       </div>
-      {/* Liste positionnée par rapport au champ, basculée vers le haut
-          s'il n'y a pas assez de place au-dessus de la barre d'actions
-          en bas de la colonne : jamais rognée par le bas de l'écran. */}
+      {/* Liste dans le flux vers le bas (pousse le contenu, aucune
+          superposition, hauteur limitée à la place au-dessus de la
+          barre d'actions). Bascule vers le haut en superposition
+          uniquement s'il n'y a pas assez de place en bas. */}
       {ouvert && listeAffichee.length > 0 && (
         <div
           className="dropdown-panel"
           style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            zIndex: "var(--z-popover)",
+            width: "100%",
+            boxSizing: "border-box",
             ...(versLeHaut
-              ? { bottom: "calc(100% + 4px)" }
-              : { top: "calc(100% + 4px)" }),
+              ? {
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  bottom: "calc(100% + 4px)",
+                  zIndex: "var(--z-popover)",
+                }
+              : { marginTop: 4 }),
             maxHeight: hauteurMax,
           }}
         >
@@ -369,13 +376,17 @@ export const DiagnosticSelect = ({
         <div
           className="dropdown-panel"
           style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            zIndex: "var(--z-popover)",
+            width: "100%",
+            boxSizing: "border-box",
             ...(versLeHaut
-              ? { bottom: "calc(100% + 4px)" }
-              : { top: "calc(100% + 4px)" }),
+              ? {
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  bottom: "calc(100% + 4px)",
+                  zIndex: "var(--z-popover)",
+                }
+              : { marginTop: 4 }),
           }}
         >
           <div

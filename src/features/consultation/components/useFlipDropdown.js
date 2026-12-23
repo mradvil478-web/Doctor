@@ -1,29 +1,35 @@
 import { useLayoutEffect, useState } from "react";
 
 // Placement d'un panneau de liste déroulante dans la colonne de
-// consultation défilante : le panneau s'ouvre vers le bas seulement
-// s'il y a assez de place AU-DESSUS de la barre d'actions inférieure
-// (Brouillon / Enregistrer / Finaliser), sinon il s'ouvre vers le haut.
-// La hauteur maximale est limitée à l'espace réellement disponible
-// pour que la liste ne soit jamais rognée par le bas de l'écran.
+// consultation défilante, mesuré sur le CHAMP de saisie (refChamp) :
+// - place suffisante au-dessus de la barre d'actions inférieure
+//   (Brouillon / Enregistrer / Finaliser) : la liste s'ouvre vers le
+//   bas DANS LE FLUX, elle pousse le contenu suivant au lieu de le
+//   recouvrir, et sa hauteur est limitée à l'espace disponible pour
+//   ne jamais passer derrière la barre d'actions ;
+// - place insuffisante en bas mais suffisante en haut : la liste
+//   s'ouvre vers le haut (superposition au-dessus du champ) avec une
+//   hauteur limitée à l'espace disponible.
 // Réserve basse ≈ hauteur de la barre d'actions + marges.
-const RESERVE_BAS_PX = 72;
+const RESERVE_BAS_PX = 88;
 const MARGE_HAUT_PX = 8;
-const HAUTEUR_MIN_PX = 120;
+const HAUTEUR_MIN_PX = 110;
+// Sous ce seuil d'espace libre en bas, on préfère ouvrir vers le haut.
+const SEUIL_BAS_PX = 190;
 
-export function useFlipDropdown(ouvert, conteneurRef, hauteurMaxDefaut) {
+export function useFlipDropdown(ouvert, refChamp, hauteurMaxDefaut) {
   const [placement, setPlacement] = useState({
     versLeHaut: false,
     hauteurMax: hauteurMaxDefaut,
   });
 
-  // useLayoutEffect : mesure avant le paint, pas de flash vers le bas.
+  // useLayoutEffect : mesure avant le paint, pas de flash de placement.
   useLayoutEffect(() => {
     if (!ouvert) {
       return;
     }
     const mesurer = () => {
-      const element = conteneurRef.current;
+      const element = refChamp.current;
       if (!element) {
         return;
       }
@@ -31,7 +37,7 @@ export function useFlipDropdown(ouvert, conteneurRef, hauteurMaxDefaut) {
       const espaceBas = window.innerHeight - rect.bottom - RESERVE_BAS_PX;
       const espaceHaut = rect.top - MARGE_HAUT_PX;
       const versLeHaut =
-        espaceBas < hauteurMaxDefaut && espaceHaut > espaceBas;
+        espaceBas < SEUIL_BAS_PX && espaceHaut > espaceBas + 24;
       const hauteurMax = Math.max(
         HAUTEUR_MIN_PX,
         Math.min(hauteurMaxDefaut, versLeHaut ? espaceHaut : espaceBas),
@@ -51,7 +57,7 @@ export function useFlipDropdown(ouvert, conteneurRef, hauteurMaxDefaut) {
       window.removeEventListener("resize", mesurer);
       window.removeEventListener("scroll", mesurer, true);
     };
-  }, [ouvert, conteneurRef, hauteurMaxDefaut]);
+  }, [ouvert, refChamp, hauteurMaxDefaut]);
 
   return placement;
 }
