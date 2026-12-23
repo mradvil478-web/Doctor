@@ -8,7 +8,7 @@ export const MotifSelect = ({ value, onSelect, motifs, disabled = false }) => {
   const [indexActif, setIndexActif] = useState(0);
   const conteneurRef = useRef(null);
   const champRef = useRef(null);
-  const { versLeHaut, hauteurMax } = useFlipDropdown(ouvert, champRef, 260);
+  const { hauteurMax } = useFlipDropdown(ouvert, champRef, 260);
   useEffect(() => {
     const onMousedown = (event) => {
       if (
@@ -136,25 +136,16 @@ export const MotifSelect = ({ value, onSelect, motifs, disabled = false }) => {
           />
         )}
       </div>
-      {/* Liste dans le flux vers le bas (pousse le contenu, aucune
-          superposition, hauteur limitée à la place au-dessus de la
-          barre d'actions). Bascule vers le haut en superposition
-          uniquement s'il n'y a pas assez de place en bas. */}
+      {/* Liste toujours dans le flux (pousse le contenu, jamais en
+          superposition), hauteur limitée à la place au-dessus de la
+          barre d'actions du bas. */}
       {ouvert && motifsMappes3.length > 0 && (
         <div
           className="dropdown-panel"
           style={{
             width: "100%",
             boxSizing: "border-box",
-            ...(versLeHaut
-              ? {
-                  position: "absolute",
-                  left: 0,
-                  right: 0,
-                  bottom: "calc(100% + 4px)",
-                  zIndex: "var(--z-popover)",
-                }
-              : { marginTop: 4 }),
+            marginTop: 4,
             maxHeight: hauteurMax,
           }}
         >

@@ -1,31 +1,41 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-// Placement d'un panneau de liste déroulante dans la colonne de
-// consultation défilante, mesuré sur le CHAMP de saisie (refChamp) :
-// - place suffisante au-dessus de la barre d'actions inférieure
-//   (Brouillon / Enregistrer / Finaliser) : la liste s'ouvre vers le
-//   bas DANS LE FLUX, elle pousse le contenu suivant au lieu de le
-//   recouvrir, et sa hauteur est limitée à l'espace disponible pour
-//   ne jamais passer derrière la barre d'actions ;
-// - place insuffisante en bas mais suffisante en haut : la liste
-//   s'ouvre vers le haut (superposition au-dessus du champ) avec une
-//   hauteur limitée à l'espace disponible.
+// Hauteur disponible pour une liste déroulante dans la colonne de
+// consultation défilante, mesurée sur le CHAMP de saisie (refChamp).
+// La liste s'ouvre TOUJOURS dans le flux vers le bas (jamais en
+// superposition) : elle pousse le contenu suivant. Sa hauteur est
+// limitée à la place libre au-dessus de la barre d'actions inférieure
+// (Brouillon / Enregistrer / Finaliser), l'excédent défile dans la
+// liste. À l'ouverture, si la place manque en bas, la colonne est
+// défilée une fois juste assez pour faire apparaître la liste entière
+// au-dessus de la barre d'actions.
 // Réserve basse ≈ hauteur de la barre d'actions + marges.
 const RESERVE_BAS_PX = 88;
-const MARGE_HAUT_PX = 8;
-const HAUTEUR_MIN_PX = 110;
-// Sous ce seuil d'espace libre en bas, on préfère ouvrir vers le haut.
-const SEUIL_BAS_PX = 190;
+const HAUTEUR_MIN_PX = 72;
+
+function trouverAncetreDefilant(element) {
+  let ancetre = element.parentElement;
+  while (ancetre) {
+    const style = window.getComputedStyle(ancetre);
+    if (
+      /(auto|scroll|overlay)/.test(style.overflowY) &&
+      ancetre.scrollHeight > ancetre.clientHeight
+    ) {
+      return ancetre;
+    }
+    ancetre = ancetre.parentElement;
+  }
+  return null;
+}
 
 export function useFlipDropdown(ouvert, refChamp, hauteurMaxDefaut) {
-  const [placement, setPlacement] = useState({
-    versLeHaut: false,
-    hauteurMax: hauteurMaxDefaut,
-  });
+  const [hauteurMax, setHauteurMax] = useState(hauteurMaxDefaut);
+  const defilementFaitRef = useRef(false);
 
-  // useLayoutEffect : mesure avant le paint, pas de flash de placement.
+  // useLayoutEffect : mesure avant le paint, pas de flash de taille.
   useLayoutEffect(() => {
     if (!ouvert) {
+      defilementFaitRef.current = false;
       return;
     }
     const mesurer = () => {
@@ -34,19 +44,27 @@ export function useFlipDropdown(ouvert, refChamp, hauteurMaxDefaut) {
         return;
       }
       const rect = element.getBoundingClientRect();
-      const espaceBas = window.innerHeight - rect.bottom - RESERVE_BAS_PX;
-      const espaceHaut = rect.top - MARGE_HAUT_PX;
-      const versLeHaut =
-        espaceBas < SEUIL_BAS_PX && espaceHaut > espaceBas + 24;
-      const hauteurMax = Math.max(
+      let espaceBas = window.innerHeight - rect.bottom - RESERVE_BAS_PX;
+      // Une seule fois à l'ouverture : si le champ est trop bas pour
+      // la liste entière, défile la colonne juste assez (le champ
+      // remonte, la place libre en dessous devient suffisante).
+      if (!defilementFaitRef.current && espaceBas < hauteurMaxDefaut) {
+        defilementFaitRef.current = true;
+        const ancetre = trouverAncetreDefilant(element);
+        if (ancetre) {
+          ancetre.scrollTop += hauteurMaxDefaut - espaceBas + 8;
+          espaceBas =
+            window.innerHeight -
+            element.getBoundingClientRect().bottom -
+            RESERVE_BAS_PX;
+        }
+      }
+      const hauteur = Math.max(
         HAUTEUR_MIN_PX,
-        Math.min(hauteurMaxDefaut, versLeHaut ? espaceHaut : espaceBas),
+        Math.min(hauteurMaxDefaut, espaceBas),
       );
-      setPlacement((precedent) =>
-        precedent.versLeHaut === versLeHaut &&
-        precedent.hauteurMax === hauteurMax
-          ? precedent
-          : { versLeHaut, hauteurMax },
+      setHauteurMax((precedente) =>
+        precedente === hauteur ? precedente : hauteur,
       );
     };
     mesurer();
@@ -59,5 +77,5 @@ export function useFlipDropdown(ouvert, refChamp, hauteurMaxDefaut) {
     };
   }, [ouvert, refChamp, hauteurMaxDefaut]);
 
-  return placement;
+  return { hauteurMax };
 }
