@@ -43,12 +43,8 @@ export const configurationDb = {
     type_document: item,
     imprimante_id: index >= 4 ? "imp-002" : "imp-001",
     format_papier: "A5",
-    mode_couleur:
-      item === "ordonnance" || item === "ordonnance_psychotrope"
-        ? "couleur"
-        : index % 2 === 0
-          ? "grise"
-          : "couleur",
+    // Réglage unique par défaut pour tous les documents.
+    mode_couleur: "couleur",
     date_modification: "2025-01-12T10:20:00+01:00",
   })),
   imprimantes: [
@@ -226,10 +222,8 @@ put("/api/v1/configuration/document/:type", (req) => {
   const valeur = {
     ...document2,
     ...body,
-    mode_couleur:
-      document2.type_document === "ordonnance_psychotrope"
-        ? "couleur"
-        : (body.mode_couleur ?? document2.mode_couleur),
+    // Un seul réglage pour tous les documents : pas d'exception par type.
+    mode_couleur: body.mode_couleur ?? document2.mode_couleur,
     date_modification: new Date().toISOString(),
   };
   if (valeur.imprimante_id) {
