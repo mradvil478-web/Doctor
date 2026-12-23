@@ -5,6 +5,7 @@ import {
   Calendar,
   ChevronLeft,
   ClipboardList,
+  History,
   LoaderCircle,
   Mail,
   MapPin,
@@ -21,12 +22,19 @@ import { Tabs } from "../../components/ui/Tabs.jsx";
 import { useToast } from "../../components/ui/Toast.jsx";
 import { ReglementModal } from "../facturation/ReglementModal.jsx";
 import {
+  HistoriqueTab,
+  construireEvenementsHistorique,
+} from "./HistoriqueTab.jsx";
+import {
   getAllergiesPatient,
   getAntecedentsPatient,
 } from "../../services/antecedentsApi.js";
 import { facturationApi } from "../../services/facturationApi.js";
 import { paiementsApi } from "../../services/paiementsApi.js";
 import { getPatient } from "../../services/patientsApi.js";
+import { getConsultationsPatient } from "../../services/consultationsApi.js";
+import { getOrdonnancesPatient } from "../../services/ordonnancesApi.js";
+import { getRdvsPatient } from "../../services/agendaApi.js";
 import {
   TRANCHES_AGE,
   formatAge,
@@ -552,7 +560,12 @@ export const DossierPatientPage = ({
   const [solde, setSolde] = useState(null);
   const [loadingFacturation, setLoadingFacturation] = useState(false);
   const [facture, setFacture] = useState(null);
+  const [evenementsHistorique, setEvenementsHistorique] = useState([]);
+  const [chargementHistorique, setChargementHistorique] = useState(false);
+  const [erreurHistorique, setErreurHistorique] = useState(false);
+  const [historiqueCharge, setHistoriqueCharge] = useState(false);
   const valeurRef = useRef(0);
+  const historiqueRef = useRef(0);
   useEffect(() => {
     setActiveId("profil");
     setDossier(null);
@@ -562,6 +575,11 @@ export const DossierPatientPage = ({
     setFactures([]);
     setSolde(null);
     setFacture(null);
+    setEvenementsHistorique([]);
+    setChargementHistorique(false);
+    setErreurHistorique(false);
+    setHistoriqueCharge(false);
+    historiqueRef.current += 1;
   }, [patientId]);
   useEffect(() => {
     if (initialOnglet) {
@@ -641,6 +659,60 @@ export const DossierPatientPage = ({
       valeurRef.current += 1;
     };
   }, [chargerFacturation]);
+  const chargerHistorique = useCallback(async () => {
+    const current = ++historiqueRef.current;
+    setChargementHistorique(true);
+    setErreurHistorique(false);
+    try {
+      const [consultationsReponse, ordonnancesReponse, rdvsReponse] =
+        await Promise.all([
+          getConsultationsPatient(patientId),
+          getOrdonnancesPatient(patientId),
+          getRdvsPatient(patientId),
+        ]);
+      if (current !== historiqueRef.current) {
+        return;
+      }
+      const consultations = Array.isArray(consultationsReponse)
+        ? consultationsReponse
+        : (consultationsReponse?.rows ?? []);
+      setEvenementsHistorique(
+        construireEvenementsHistorique({
+          consultations,
+          ordonnances: Array.isArray(ordonnancesReponse)
+            ? ordonnancesReponse
+            : [],
+          rdvs: Array.isArray(rdvsReponse) ? rdvsReponse : [],
+        }),
+      );
+      setHistoriqueCharge(true);
+    } catch {
+      if (current === historiqueRef.current) {
+        setErreurHistorique(true);
+        toast.error("Erreur", "Impossible de charger l'historique");
+      }
+    } finally {
+      if (current === historiqueRef.current) {
+        setChargementHistorique(false);
+      }
+    }
+  }, [patientId, toast]);
+  useEffect(() => {
+    if (
+      activeId === "historique" &&
+      !historiqueCharge &&
+      !chargementHistorique &&
+      !erreurHistorique
+    ) {
+      chargerHistorique();
+    }
+  }, [
+    activeId,
+    historiqueCharge,
+    chargementHistorique,
+    erreurHistorique,
+    chargerHistorique,
+  ]);
   const dossier2 = dossier;
   const patientNom = dossier2 ? `${dossier2.nom} ${dossier2.prenom}` : "";
   const resultat = dossier2 ? formatAge(dossier2.date_naissance) : "";
@@ -663,6 +735,11 @@ export const DossierPatientPage = ({
       id: "profil",
       label: "Profil",
       icon: User,
+    },
+    {
+      id: "historique",
+      label: "Historique",
+      icon: History,
     },
     {
       id: "facturation",
@@ -1182,6 +1259,14 @@ export const DossierPatientPage = ({
           )}
           {!chargement && dossier2 && activeId === "profil" && (
             <ProfilTab p={dossier2} />
+          )}
+          {!chargement && dossier2 && activeId === "historique" && (
+            <HistoriqueTab
+              evenements={evenementsHistorique}
+              chargement={chargementHistorique}
+              erreur={erreurHistorique}
+              onReessayer={chargerHistorique}
+            />
           )}
           {!chargement && dossier2 && activeId === "facturation" && (
             <FacturationTab
