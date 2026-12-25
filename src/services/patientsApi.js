@@ -1,0 +1,78 @@
+import { API_BASE_URL, apiFetch } from "./apiClient.js";
+
+async function fetchPatientsPage(valeur) {
+  const item = sessionStorage.getItem("access_token");
+  const response = await fetch(`${API_BASE_URL}/api/v1/patients${valeur}`, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(item
+        ? {
+            Authorization: `Bearer ${item}`,
+          }
+        : {}),
+    },
+  });
+  const json = await response.json();
+  if (!response.ok) {
+    throw new Error(json.message ?? `HTTP ${response.status}`);
+  }
+  return {
+    rows: Array.isArray(json.data) ? json.data : [],
+    meta: json.meta ?? {
+      page: 1,
+      limit: 20,
+      total: Array.isArray(json.data) ? json.data.length : 0,
+      total_pages: 1,
+      has_next: false,
+      has_prev: false,
+    },
+  };
+}
+
+export async function searchPatients(valeur = {}) {
+  const params = new URLSearchParams();
+  if (valeur.q != null) {
+    params.set("q", valeur.q);
+  }
+  if (valeur.telephone != null) {
+    params.set("telephone", valeur.telephone);
+  }
+  if (valeur.nss != null) {
+    params.set("nss", valeur.nss);
+  }
+  if (valeur.chifa != null) {
+    params.set("chifa", valeur.chifa);
+  }
+  if (valeur.statut != null) {
+    params.set("statut", valeur.statut);
+  }
+  if (valeur.sexe != null) {
+    params.set("sexe", valeur.sexe);
+  }
+  if (valeur.page != null) {
+    params.set("page", String(valeur.page));
+  }
+  if (valeur.limit != null) {
+    params.set("limit", String(valeur.limit));
+  }
+  const params2 = params.toString();
+  return fetchPatientsPage(params2 ? `?${params2}` : "");
+}
+
+export async function getPatient(valeur) {
+  return apiFetch(`/api/v1/patients/${valeur}`);
+}
+
+export async function createPatient(valeur) {
+  return apiFetch("/api/v1/patients", {
+    method: "POST",
+    body: JSON.stringify(valeur),
+  });
+}
+
+export async function updatePatient(valeur, donnees) {
+  return apiFetch(`/api/v1/patients/${valeur}`, {
+    method: "PATCH",
+    body: JSON.stringify(donnees),
+  });
+}
