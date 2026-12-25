@@ -109,6 +109,11 @@ const DossierBadge = ({ color, bg, border, icon, children }) => (
 );
 
 const DossierStatutBadge = ({ statut }) => {
+  // « Actif » est l'état par défaut : badge masqué. Seuls les statuts
+  // informatifs (ex. Archivé) s'affichent.
+  if (String(statut ?? "").toLowerCase() === "actif") {
+    return null;
+  }
   const item = STATUTS_PATIENT[statut];
   return item ? (
     <DossierBadge color={item.color} bg={item.bg} border={item.border}>

@@ -96,6 +96,11 @@ const PreviewBadge = ({ color, bg, border, icon, children }) => (
 );
 
 export const PreviewStatutBadge = ({ statut }) => {
+  // « Actif » est l'état par défaut : badge masqué. Seuls les statuts
+  // informatifs (ex. Archivé) s'affichent.
+  if (String(statut ?? "").toLowerCase() === "actif") {
+    return null;
+  }
   const item = STATUTS_PATIENT[statut];
   return item ? (
     <PreviewBadge color={item.color} bg={item.bg} border={item.border}>
