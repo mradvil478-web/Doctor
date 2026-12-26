@@ -4,6 +4,7 @@ import {
   Baby,
   CircleCheck,
   ClipboardList,
+  FileWarning,
   LoaderCircle,
   Pill,
   Plus,
@@ -21,6 +22,7 @@ import { useToast } from "../../components/ui/Toast.jsx";
 import { Tooltip } from "../../components/ui/Tooltip.jsx";
 import { PatientFormModal } from "./PatientFormModal.jsx";
 import { TacheFormModal } from "./TacheFormModal.jsx";
+import { DeclarationMdoModal } from "./DeclarationMdoModal.jsx";
 import {
   PatientPreview,
   PreviewError,
@@ -29,7 +31,9 @@ import {
 } from "./PatientPreview.jsx";
 import { useIsMobile } from "../../hooks/useIsMobile.js";
 import {
+  changerStatutDeclarationMdo,
   getChirurgiesPatients,
+  getDeclarationsMdo,
   getPatient,
   getPsychotropesPatients,
   getTachesPatients,
@@ -286,6 +290,182 @@ const ResumeTaches = ({ resume, isMobile, filtre, onFiltrer }) => {
   );
 };
 
+const COULEURS_DECLARATION = {
+  en_retard: {
+    bg: "var(--color-danger-bg)",
+    border: "var(--color-danger-border)",
+    color: "var(--color-danger)",
+    label: "En retard",
+  },
+  imminente: {
+    bg: "var(--color-warn-bg)",
+    border: "var(--color-warn-border)",
+    color: "var(--color-warn-dark)",
+    label: "Urgent",
+  },
+  a_declarer: {
+    bg: "var(--color-primary-light)",
+    border: "var(--color-primary-xl)",
+    color: "var(--color-primary)",
+    label: "À déclarer",
+  },
+  declaree: {
+    bg: "var(--color-success-bg)",
+    border: "var(--color-success-border)",
+    color: "var(--color-success-dark)",
+    label: "Déclarée",
+  },
+  transmise: {
+    bg: "var(--color-surface)",
+    border: "var(--color-border)",
+    color: "var(--color-text-muted)",
+    label: "Transmise",
+  },
+};
+
+const BadgeDeclaration = ({ ligne }) => {
+  const cle = ligne.urgence ?? ligne.statut;
+  const couleur = COULEURS_DECLARATION[cle] ?? COULEURS_DECLARATION.a_declarer;
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 4,
+        padding: "1px 8px",
+        borderRadius: "var(--radius-full)",
+        border: `1px solid ${couleur.border}`,
+        background: couleur.bg,
+        color: couleur.color,
+        fontSize: 11,
+        fontWeight: 700,
+        lineHeight: 1.6,
+        whiteSpace: "nowrap",
+      }}
+    >
+      {couleur.label}
+    </span>
+  );
+};
+
+const RESUMES_DECLARATION = [
+  {
+    code: "en_retard",
+    label: "En retard",
+    hint: "Délai légal dépassé — régularisation immédiate.",
+  },
+  {
+    code: "a_declarer",
+    label: "À déclarer",
+    hint: "Déclarations encore attendues au DSP.",
+  },
+  {
+    code: "declarees",
+    label: "Déclarées",
+    hint: "Déclarées, en attente de transmission confirmée.",
+  },
+  {
+    code: "transmises",
+    label: "Transmises",
+    hint: "Reçues par la DSP, dossier clos.",
+  },
+];
+
+const COULEURS_RESUME_DECLARATION = {
+  en_retard: COULEURS_DECLARATION.en_retard,
+  a_declarer: COULEURS_DECLARATION.a_declarer,
+  declarees: COULEURS_DECLARATION.declaree,
+  transmises: COULEURS_DECLARATION.transmise,
+};
+
+/**
+ * Bandeau de l'onglet Déclarations MDO : il remplace les indicateurs de
+ * patientèle, parce que l'obligation réglementaire est la seule chose qui
+ * compte sur cet onglet.
+ */
+const ResumeDeclarations = ({ resume, isMobile, filtre, onFiltrer }) => {
+  const total = resume?.total ?? 0;
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: isMobile ? 6 : 8,
+        flexShrink: 0,
+      }}
+    >
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          fontSize: isMobile ? 11 : 12,
+          fontWeight: 700,
+          color: "var(--color-text-muted)",
+          marginRight: 2,
+        }}
+      >
+        <FileWarning size={isMobile ? 13 : 14} />
+        {total} déclaration{total > 1 ? "s" : ""} · obligation réglementaire
+      </span>
+      {RESUMES_DECLARATION.map((item) => {
+        const nombre = resume?.[item.code] ?? 0;
+        if (nombre === 0) {
+          return null;
+        }
+        const couleur = COULEURS_RESUME_DECLARATION[item.code];
+        const actif = filtre === item.code;
+        return (
+          <button
+            key={item.code}
+            type="button"
+            aria-pressed={actif}
+            title={`${item.hint} Cliquer pour ${actif ? "retirer le filtre" : "filtrer cette liste"}.`}
+            onClick={() => onFiltrer?.(actif ? null : item.code)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "3px 10px",
+              borderRadius: "var(--radius-full)",
+              border: `1px solid ${actif ? couleur.color : couleur.border}`,
+              background: actif ? couleur.color : couleur.bg,
+              color: actif ? "var(--color-white)" : couleur.color,
+              fontSize: isMobile ? 11 : 12,
+              fontWeight: 700,
+              lineHeight: 1.5,
+              whiteSpace: "nowrap",
+              cursor: "pointer",
+              fontFamily: "inherit",
+            }}
+          >
+            {item.label}
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minWidth: 18,
+                padding: "0 5px",
+                borderRadius: "var(--radius-full)",
+                background: actif
+                  ? "rgba(255, 255, 255, 0.24)"
+                  : "var(--color-white)",
+                color: actif ? "var(--color-white)" : couleur.color,
+                fontSize: 11,
+                fontWeight: 800,
+              }}
+            >
+              {nombre}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
 const COULEURS_PSY = {
   en_cours: {
     bg: "var(--color-success-bg)",
@@ -385,7 +565,13 @@ const BadgeChirurgie = ({ intervention }) => {
   );
 };
 
-const ONGLETS_PATIENTS = ["tous", "taches", "chirurgies", "psychotropes"];
+const ONGLETS_PATIENTS = [
+  "tous",
+  "taches",
+  "chirurgies",
+  "psychotropes",
+  "declarations",
+];
 
 /** Onglet encodé dans l'URL (`?onglet=taches`), « tous » par défaut. */
 function lireOngletDepuisUrl() {
@@ -402,6 +588,9 @@ export const PatientsPage = ({
   onOpenDossier,
   editRequestPatientId,
   onEditRequestHandled,
+  canCreerDeclaration = false,
+  canSoumettreDeclaration = false,
+  canVoirDeclarations = true,
 }) => {
   const toast = useToast();
   const isMobile = useIsMobile();
@@ -424,6 +613,13 @@ export const PatientsPage = ({
   const [chargementPsychotropes, setChargementPsychotropes] = useState(false);
   const [erreurPsychotropes, setErreurPsychotropes] = useState(null);
   const [pagePsychotropes, setPagePsychotropes] = useState(1);
+  const [declarationsMdo, setDeclarationsMdo] = useState(null);
+  const [chargementDeclarations, setChargementDeclarations] = useState(false);
+  const [erreurDeclarations, setErreurDeclarations] = useState(null);
+  const [pageDeclarations, setPageDeclarations] = useState(1);
+  const [filtreDeclaration, setFiltreDeclaration] = useState(null);
+  const [declarationModalOuverte, setDeclarationModalOuverte] = useState(false);
+  const [declarationEnCours, setDeclarationEnCours] = useState(null);
   const [patientId, setPatientId] = useState(null);
   const [isOpen, setIsOpen] = useState(false);
   const [creationOuverte, setCreationOuverte] = useState(false);
@@ -551,6 +747,67 @@ export const PatientsPage = ({
       chargerPsychotropes();
     }
   }, [psychotropesPatients, chargementPsychotropes, chargerPsychotropes]);
+  useEffect(() => {
+    if (!canVoirDeclarations && onglet === "declarations") {
+      setOnglet("tous");
+    }
+  }, [canVoirDeclarations, onglet]);
+  const chargerDeclarations = useCallback(async () => {
+    setChargementDeclarations(true);
+    setErreurDeclarations(null);
+    try {
+      const resultat = await getDeclarationsMdo();
+      setDeclarationsMdo(resultat);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Erreur de chargement";
+      setErreurDeclarations(message);
+      toast.error("Déclarations MDO", message);
+    } finally {
+      setChargementDeclarations(false);
+    }
+  }, [toast]);
+  useEffect(() => {
+    if (
+      canVoirDeclarations &&
+      declarationsMdo === null &&
+      !chargementDeclarations
+    ) {
+      chargerDeclarations();
+    }
+  }, [
+    canVoirDeclarations,
+    declarationsMdo,
+    chargementDeclarations,
+    chargerDeclarations,
+  ]);
+  // « Déclarer » puis « Transmettre » : une seule action par ligne, dans
+  // l'ordre réglementaire (déclaration au DSP, puis transmission confirmée).
+  const avancerDeclaration = useCallback(
+    async (ligne) => {
+      if (!ligne || declarationEnCours) {
+        return;
+      }
+      const cible = ligne.statut === "a_declarer" ? "declaree" : "transmise";
+      setDeclarationEnCours(ligne.declaration_id);
+      try {
+        await changerStatutDeclarationMdo(ligne.declaration_id, cible);
+        toast.success(
+          cible === "declaree" ? "Déclaration enregistrée" : "Déclaration transmise",
+          `${ligne.maladie} — ${ligne.nom} ${ligne.prenom}`,
+        );
+        await chargerDeclarations();
+      } catch (error) {
+        toast.error(
+          "Déclaration MDO",
+          error instanceof Error ? error.message : "Action impossible",
+        );
+      } finally {
+        setDeclarationEnCours(null);
+      }
+    },
+    [declarationEnCours, chargerDeclarations, toast],
+  );
   useEffect(() => {
     if (!editRequestPatientId) {
       return;
@@ -723,10 +980,58 @@ export const PatientsPage = ({
     const debut = (pagePsychotropes - 1) * PATIENTS_PAGE_SIZE;
     return listePsychotropes.slice(debut, debut + PATIENTS_PAGE_SIZE);
   }, [listePsychotropes, pagePsychotropes]);
+  const listeDeclarations = useMemo(() => {
+    const base = declarationsMdo?.declarations ?? [];
+    const parFiltre = !filtreDeclaration
+      ? base
+      : base.filter((ligne) =>
+          filtreDeclaration === "en_retard"
+            ? ligne.urgence === "en_retard"
+            : filtreDeclaration === "a_declarer"
+              ? ligne.statut === "a_declarer"
+              : filtreDeclaration === "declarees"
+                ? ligne.statut === "declaree"
+                : ligne.statut === "transmise",
+        );
+    const terme = recherche2.trim().toLowerCase();
+    if (terme.length < 2) {
+      return parFiltre;
+    }
+    return parFiltre.filter((ligne) =>
+      `${ligne.nom} ${ligne.prenom} ${ligne.numero_dossier} ${ligne.maladie} ${ligne.destinataire}`
+        .toLowerCase()
+        .includes(terme),
+    );
+  }, [declarationsMdo, recherche2, filtreDeclaration]);
+  const nbPagesDeclarations = Math.max(
+    1,
+    Math.ceil(listeDeclarations.length / PATIENTS_PAGE_SIZE),
+  );
+  useEffect(() => {
+    if (pageDeclarations > nbPagesDeclarations) {
+      setPageDeclarations(nbPagesDeclarations);
+    }
+  }, [pageDeclarations, nbPagesDeclarations]);
+  const declarationsPage = useMemo(() => {
+    const debut = (pageDeclarations - 1) * PATIENTS_PAGE_SIZE;
+    return listeDeclarations.slice(debut, debut + PATIENTS_PAGE_SIZE);
+  }, [listeDeclarations, pageDeclarations]);
   // Le tableau affiche une liste différente selon l'onglet actif, chacune avec
   // sa pagination, son chargement et son message vide.
   const vue =
-    onglet === "psychotropes"
+    onglet === "declarations"
+      ? {
+          data: declarationsPage,
+          loading: chargementDeclarations,
+          page: pageDeclarations,
+          onPageChange: setPageDeclarations,
+          totalRows: listeDeclarations.length,
+          rowKey: (ligne) => ligne.declaration_id,
+          emptyMessage: filtreDeclaration
+            ? "Aucune déclaration dans cette catégorie."
+            : "Aucune déclaration MDO — rien à signaler.",
+        }
+      : onglet === "psychotropes"
       ? {
           data: psychotropesPage,
           loading: chargementPsychotropes,
@@ -1373,6 +1678,250 @@ export const PatientsPage = ({
         </div>
       ),
     };
+    const colonnePatientMdo = {
+      id: "patient-mdo",
+      header: "Patient",
+      minWidth: isMobile ? 170 : 210,
+      sortAccessor: (ligne) => `${ligne.nom} ${ligne.prenom}`,
+      cell: (ligne) => (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: isMobile ? 6 : 8,
+            minWidth: 0,
+          }}
+        >
+          <Avatar
+            seed={ligne.patient_id}
+            name={`${ligne.prenom} ${ligne.nom}`}
+            size={isMobile ? 26 : 30}
+            alt={`Photo de ${ligne.prenom} ${ligne.nom}`}
+          />
+          <div style={{ minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: isMobile ? 12 : 13,
+                fontWeight: 700,
+                color: "var(--color-text)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {ligne.nom} {ligne.prenom}
+            </div>
+            <div
+              style={{
+                fontSize: 11,
+                color: "var(--color-text-muted)",
+                fontFamily: "var(--font-mono)",
+              }}
+            >
+              {ligne.numero_dossier}
+            </div>
+          </div>
+        </div>
+      ),
+    };
+    const colonneMaladieMdo = {
+      id: "maladie-mdo",
+      header: "Maladie déclarée",
+      minWidth: isMobile ? 150 : 220,
+      sortAccessor: (ligne) => ligne.maladie,
+      cell: (ligne) => (
+        <div style={{ minWidth: 0 }}>
+          <div
+            style={{
+              fontSize: isMobile ? 12 : 13,
+              fontWeight: 700,
+              color: "var(--color-text)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {ligne.maladie}
+          </div>
+          <div
+            style={{
+              fontSize: 11,
+              color: "var(--color-text-muted)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+            title={`${ligne.diagnostic_texte} · code ${ligne.maladie_code} · délai légal ${ligne.delai_texte}`}
+          >
+            {ligne.diagnostic_texte} · délai {ligne.delai_texte}
+          </div>
+        </div>
+      ),
+    };
+    const colonneDelaiMdo = {
+      id: "delai-mdo",
+      header: "Délai légal",
+      minWidth: 130,
+      sortAccessor: (ligne) => ligne.priorite * 1e12 + Date.parse(ligne.echeance),
+      cell: (ligne) => (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "flex-start",
+            gap: 3,
+            minWidth: 0,
+          }}
+        >
+          <BadgeDeclaration ligne={ligne} />
+          <span
+            style={{
+              fontSize: 11,
+              color:
+                ligne.urgence === "en_retard"
+                  ? "var(--color-danger)"
+                  : "var(--color-text-muted)",
+              fontWeight: ligne.urgence === "en_retard" ? 700 : 500,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {ligne.urgence_texte ?? ligne.statut_detail}
+          </span>
+        </div>
+      ),
+    };
+    const colonneStatutMdo = {
+      id: "statut-mdo",
+      header: "Statut",
+      minWidth: isMobile ? 120 : 150,
+      sortAccessor: (ligne) => ligne.priorite,
+      cell: (ligne) => (
+        <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <span
+            style={{
+              fontSize: isMobile ? 11 : 12,
+              fontWeight: 700,
+              color: "var(--color-text-secondary)",
+            }}
+          >
+            {ligne.statut_label}
+            {ligne.numero_formulaire && (
+              <span
+                style={{
+                  display: "block",
+                  fontSize: 10,
+                  fontWeight: 500,
+                  color: "var(--color-text-muted)",
+                  fontFamily: "var(--font-mono)",
+                }}
+              >
+                {ligne.numero_formulaire}
+              </span>
+            )}
+          </span>
+          <span
+            style={{
+              fontSize: 11,
+              color: "var(--color-text-muted)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+            title={`${ligne.destinataire}${ligne.medecin ? ` · ${ligne.medecin}` : ""}`}
+          >
+            {ligne.destinataire}
+          </span>
+        </div>
+      ),
+    };
+    const colonneActionMdo = {
+      id: "action-mdo",
+      header: "Déclaration",
+      minWidth: 150,
+      cell: (ligne) => {
+        const enCours = declarationEnCours === ligne.declaration_id;
+        if (ligne.statut === "transmise") {
+          return (
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: "var(--color-success-dark)",
+              }}
+            >
+              Transmise · dossier clos
+            </span>
+          );
+        }
+        const cible = ligne.statut === "a_declarer" ? "declaree" : "transmise";
+        const autorise =
+          cible === "declaree" ? canCreerDeclaration : canSoumettreDeclaration;
+        if (!autorise) {
+          return (
+            <span
+              style={{
+                fontSize: 11,
+                color: "var(--color-text-muted)",
+              }}
+            >
+              {cible === "declaree" ? "À déclarer au DSP" : "En attente d'envoi"}
+            </span>
+          );
+        }
+        const urgent = ligne.urgence === "en_retard";
+        return (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              avancerDeclaration(ligne);
+            }}
+            disabled={enCours}
+            aria-label={`${cible === "declaree" ? "Déclarer" : "Transmettre"} : ${ligne.maladie} — ${ligne.nom} ${ligne.prenom}`}
+            title={
+              cible === "declaree"
+                ? "Enregistrer la déclaration au DSP (document DCL)"
+                : "Marquer la déclaration comme transmise au DSP"
+            }
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              height: 26,
+              padding: "0 9px",
+              borderRadius: "var(--radius-full)",
+              border: `1px solid ${urgent ? "var(--color-danger-border)" : "var(--color-primary-xl)"}`,
+              background: urgent ? "var(--color-danger-bg)" : "var(--color-primary-light)",
+              color: urgent ? "var(--color-danger)" : "var(--color-primary)",
+              fontSize: 11,
+              fontWeight: 700,
+              fontFamily: "inherit",
+              cursor: enCours ? "progress" : "pointer",
+              opacity: enCours ? 0.6 : 1,
+              whiteSpace: "nowrap",
+            }}
+          >
+            <FileWarning size={12} />
+            {enCours
+              ? "…"
+              : cible === "declaree"
+                ? "Déclarer"
+                : "Transmettre"}
+          </button>
+        );
+      },
+    };
+    if (onglet === "declarations") {
+      return isMobile
+        ? [colonnePatientMdo, colonneMaladieMdo, colonneDelaiMdo, colonneActionMdo]
+        : [
+            colonnePatientMdo,
+            colonneMaladieMdo,
+            colonneDelaiMdo,
+            colonneStatutMdo,
+            colonneActionMdo,
+          ];
+    }
     if (onglet === "taches") {
       return isMobile
         ? [objet, colonneActionsTaches]
@@ -1447,7 +1996,17 @@ export const PatientsPage = ({
             ),
           },
         ];
-  }, [isMobile, onglet, tachesParPatient, tacheEnCours, cloturerTache]);
+  }, [
+    isMobile,
+    onglet,
+    tachesParPatient,
+    tacheEnCours,
+    cloturerTache,
+    declarationEnCours,
+    avancerDeclaration,
+    canCreerDeclaration,
+    canSoumettreDeclaration,
+  ]);
   const toolbarLeft = useMemo(
     () => (
       <div
@@ -1529,7 +2088,23 @@ export const PatientsPage = ({
           flexShrink: 0,
         }}
       >
-        {onglet === "taches" ? (
+        {onglet === "declarations" ? (
+          <button
+            type="button"
+            onClick={() => setDeclarationModalOuverte(true)}
+            style={objet2}
+            aria-label="Créer une déclaration MDO"
+            disabled={!canCreerDeclaration}
+            title={
+              canCreerDeclaration
+                ? "Déclarer une maladie à déclaration obligatoire"
+                : "Votre profil ne permet pas de créer une déclaration"
+            }
+          >
+            <Plus size={isMobile ? 16 : 14} />
+            {isMobile ? "Déclaration" : "Nouvelle déclaration"}
+          </button>
+        ) : onglet === "taches" ? (
           <button
             type="button"
             onClick={() => setTacheModalOuverte(true)}
@@ -1552,7 +2127,7 @@ export const PatientsPage = ({
         )}
       </div>
     ),
-    [isMobile, onglet],
+    [isMobile, onglet, canCreerDeclaration],
   );
   const condition = actifRef.current && loading && rows.length === 0;
   return (
@@ -1569,6 +2144,16 @@ export const PatientsPage = ({
     >
       {condition ? (
         <SkeletonCards count={4} isMobile={isMobile} />
+      ) : onglet === "declarations" ? (
+        <ResumeDeclarations
+          resume={declarationsMdo?.resume}
+          isMobile={isMobile}
+          filtre={filtreDeclaration}
+          onFiltrer={(code) => {
+            setFiltreDeclaration(code);
+            setPageDeclarations(1);
+          }}
+        />
       ) : (
         <div
           style={{
@@ -1648,6 +2233,12 @@ export const PatientsPage = ({
       {onglet === "chirurgies" && erreurChirurgies && (
         <PreviewError message={erreurChirurgies} onRetry={chargerChirurgies} />
       )}
+      {onglet === "declarations" && erreurDeclarations && (
+        <PreviewError
+          message={erreurDeclarations}
+          onRetry={chargerDeclarations}
+        />
+      )}
       {onglet === "psychotropes" && erreurPsychotropes && (
         <PreviewError
           message={erreurPsychotropes}
@@ -1680,6 +2271,16 @@ export const PatientsPage = ({
             icon: Pill,
             count: psychotropesPatients?.patients.length,
           },
+          ...(canVoirDeclarations
+            ? [
+                {
+                  id: "declarations",
+                  label: "Déclarations MDO",
+                  icon: FileWarning,
+                  count: declarationsMdo?.resume.total,
+                },
+              ]
+            : []),
         ]}
         activeId={onglet}
         onChange={changerOnglet}
@@ -1718,7 +2319,9 @@ export const PatientsPage = ({
           <DataTable
             data={vue.data}
             columns={columns}
-            rowKey={(patient) => patient.patient_id}
+            rowKey={
+              vue.rowKey ?? ((patient) => patient.patient_id)
+            }
             bordered
             hover
             striped={false}
@@ -1729,7 +2332,11 @@ export const PatientsPage = ({
             toolbarRight={toolbarRight}
             showExport={false}
             defaultSortColumnId={
-              onglet === "psychotropes" ? "statut-psy" : "patient"
+              onglet === "declarations"
+                ? "delai-mdo"
+                : onglet === "psychotropes"
+                  ? "statut-psy"
+                  : "patient"
             }
             defaultSortDirection="asc"
             paginated
@@ -1752,6 +2359,14 @@ export const PatientsPage = ({
         onDossier={handleDossier}
         onUpdated={handleUpdated}
         onEdit={handleEdit}
+        isMobile={isMobile}
+      />
+      <DeclarationMdoModal
+        isOpen={declarationModalOuverte}
+        onClose={() => setDeclarationModalOuverte(false)}
+        onSaved={() => {
+          chargerDeclarations();
+        }}
         isMobile={isMobile}
       />
       <TacheFormModal

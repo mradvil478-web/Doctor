@@ -1,4 +1,5 @@
 import { mockAttente, mockConges, mockRdvs } from "../data/mock/agenda.js";
+import { mockDeclarationsMdo } from "../data/mock/declarations.js";
 import { chargerMedicaments } from "../data/mock/medicaments.js";
 import { mockNotifications, mockRappels } from "../data/mock/notifications.js";
 import {
@@ -29,6 +30,7 @@ export const db = {
   medicaments: [],
   antecedents: clone(mockAntecedents),
   allergies: clone(mockAllergies),
+  declarations: clone(mockDeclarationsMdo),
 };
 
 // Le référentiel des médicaments est volumineux : il est chargé dans un

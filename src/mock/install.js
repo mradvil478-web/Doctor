@@ -37,6 +37,7 @@ import { routes } from "./router.js";
 import "./handlers/utilisateurs.js";
 import "./handlers/patients.js";
 import "./handlers/antecedents.js";
+import "./handlers/declarations.js";
 import "./handlers/consultations.js";
 import "./handlers/facturationDb.js";
 import "./handlers/constantes.js";

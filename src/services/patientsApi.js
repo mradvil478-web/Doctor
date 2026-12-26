@@ -83,6 +83,30 @@ export async function getPsychotropesPatients() {
   return apiFetch("/api/v1/patients/psychotropes");
 }
 
+/**
+ * Déclarations de maladies à déclaration obligatoire : échéance légale par
+ * maladie, urgence calculée et compteurs par statut.
+ */
+export async function getDeclarationsMdo() {
+  return apiFetch("/api/v1/declarations");
+}
+
+/** Déclare une MDO pour un patient (statut initial « à déclarer »). */
+export async function createDeclarationMdo(valeur) {
+  return apiFetch("/api/v1/declarations", {
+    method: "POST",
+    body: JSON.stringify(valeur),
+  });
+}
+
+/** Fait avancer une déclaration : `declaree` puis `transmise`. */
+export async function changerStatutDeclarationMdo(declarationId, statut) {
+  return apiFetch(`/api/v1/declarations/${declarationId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ statut }),
+  });
+}
+
 /** Crée une tâche manuelle rattachée à un patient. */
 export async function createTachePatient(valeur) {
   return apiFetch("/api/v1/patients/taches", {

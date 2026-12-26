@@ -636,3 +636,37 @@ JSDOM, bureau et mobile (390 px), profil médecin :
 - mobile : boutons pleine largeur (`flex: 1 1 100%`), modale complète et lisible ; aucune erreur console, `eslint` 0 erreur.
 
 Fichiers : `AllergieFormModal.jsx`, `AntecedentFormModal.jsx`, `formFieldStyles.js`, `services/antecedentsApi.js` (`creerAllergie`, `creerAntecedent`).
+
+## 23. Onglet « Déclarations MDO » (page Patients)
+
+Cinquième onglet de la page Patients — `?onglet=declarations`. Une MDO n'est pas un dossier de patient : c'est une obligation légale avec une échéance. L'onglet est donc **piloté par le délai**, pas par la patientèle.
+
+### Conception
+
+- **Une ligne = une déclaration**, pas un patient : maladie, date du diagnostic, délai légal de la maladie, urgence, destinataire, statut et action.
+- **Catalogue `MALADIES_MDO`** (16 entrées, code CIM-10, délai et destinataire) : 24 h pour les pathologies à potentiel épidémique (choléra, méningite, rougeole, diphtérie, coqueluche, tétanos, poliomyélite, rage, paludisme, hépatites, typhoïde, charbon…), 7 jours pour la surveillance prolongée (tuberculose, brucellose, leishmaniose, VIH).
+- **Échéance calculée** : `date du diagnostic + délai légal`. Badge à quatre états — **En retard** (rouge), **Urgent** (moins de 24 h, ambre), **À déclarer** (turquoise), **Déclarée** (vert), plus **Transmise** (neutre). Tri par défaut : le plus en retard d'abord, puis l'échéance la plus proche.
+- **Bandeau de synthèse** à la place des indicateurs de patientèle : total, « En retard », « À déclarer », « Déclarées », « Transmises », chaque pastille filtrant la liste (`aria-pressed`).
+- **Cycle réglementaire en un clic** : « Déclarer » (crée le numéro de formulaire `DCL-AAAA-00000`) puis « Transmettre » (confirmation DSP, dossier clos). Les transitions sont refusées côté serveur dans le désordre.
+- **Création** (`DeclarationMdoModal`) : patient, maladie, date du diagnostic, destinataire pré-rempli depuis la maladie, observations — l'échéance légale s'affiche en direct, et passe en rouge « Délai légal déjà dépassé » si la date choisie rend la déclaration tardive.
+- **Permissions** : `declarations.voir` (onglet), `declarations.creer` (bouton « Déclarer » et création), `declarations.soumettre` (transmission). Sans `declarations.voir`, l'onglet n'existe pas et aucune requête n'est émise — le profil assistant n'a donc ni onglet, ni toast d'erreur.
+- Mobile : colonnes Patient / Maladie / Délai / Déclaration, bouton de barre d'outils « Déclaration ».
+
+### API et données
+
+- `GET /api/v1/declarations`, `POST /api/v1/declarations`, `PATCH /api/v1/declarations/:id` (statut).
+- `src/data/mock/declarations.js` (catalogue + 9 déclarations), `src/mock/declarationsMdo.js` (échéances, urgence, compteurs, transitions), `src/mock/handlers/declarations.js`.
+- Erreurs explicites : 404 patient, 400 maladie ou date invalide, 409 « Une déclaration de X est déjà en cours pour ce patient », 409 transition impossible.
+- Attention de routage : l'API simulée résout les routes **dans l'ordre d'enregistrement** ; `/api/v1/patients/:id` capterait `/api/v1/patients/declarations`. Les routes MDO sont donc exposées sous `/api/v1/declarations`.
+
+### Vérifications
+
+JSDOM, bureau (1440 px) et mobile (390 px), profil médecin :
+
+- onglet « Déclarations MDO 9 », URL `?onglet=declarations`, bandeau « 9 déclarations · obligation réglementaire — En retard 3 / À déclarer 5 / Déclarées 2 / Transmises 2 » ;
+- colonnes Patient | Maladie déclarée | Délai légal | Statut | Déclaration ; 9 lignes triées par urgence (« En retard de 2 jours » pour la tuberculose, « Échéance dans moins d'une heure » pour la coqueluche) ;
+- « Déclarer » sur la tuberculose → toast « Déclaration enregistrée — Tuberculose — Benali Mohamed », compteurs passés à En retard 2 / Déclarées 3 ;
+- filtre « Transmises » → 2 lignes, `aria-pressed` basculé ;
+- création : validation à vide, échéance calculée en direct, destinataire pré-rempli, toast « Déclaration enregistrée — Rougeole — à transmettre à DSP — veille épidémiologique », total 9 → 10 ;
+- profil assistant : 4 onglets, pas de requête MDO, aucun toast d'erreur ;
+- mobile : 4 colonnes, 9 lignes, actions et modale complètes ; aucune erreur console, `eslint` 0 erreur.

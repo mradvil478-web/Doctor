@@ -21,7 +21,23 @@ export function renderPage(
 ) {
   switch (valeur.route) {
     case "Patients":
-      return <PatientsPage onOpenDossier={OpenDossier} />;
+      return (
+        <PatientsPage
+          onOpenDossier={OpenDossier}
+          canCreerDeclaration={
+            personne.permissions.has("*") ||
+            personne.permissions.has("declarations.creer")
+          }
+          canSoumettreDeclaration={
+            personne.permissions.has("*") ||
+            personne.permissions.has("declarations.soumettre")
+          }
+          canVoirDeclarations={
+            personne.permissions.has("*") ||
+            personne.permissions.has("declarations.voir")
+          }
+        />
+      );
     case "Dossier":
       return valeur.patientId ? (
         <DossierPatientPage
