@@ -108,7 +108,7 @@ const COULEURS_TACHE = {
   },
 };
 
-const TachesDuPatient = ({ taches, isMobile, maxVisibles = 2 }) => {
+const TachesDuPatient = ({ taches, isMobile, maxVisibles = 3 }) => {
   const limite = isMobile ? 1 : maxVisibles;
   const visibles = taches.slice(0, limite);
   const restantes = taches.slice(limite);
@@ -167,6 +167,111 @@ const TachesDuPatient = ({ taches, isMobile, maxVisibles = 2 }) => {
           +{restantes.length}
         </span>
       )}
+    </div>
+  );
+};
+
+const RESUMES_TACHES = [
+  {
+    code: "bilan_a_recuperer",
+    label: "Bilans à récupérer",
+    severite: "haute",
+    hint: "Bilans biologiques prescrits sans résultat : relancer le laboratoire.",
+  },
+  {
+    code: "traitement_a_renouveler",
+    label: "Renouvellements",
+    severite: "haute",
+    hint: "Ordonnances expirées ou arrivant à échéance sous 14 jours.",
+  },
+  {
+    code: "bilan_a_valider",
+    label: "Bilans à valider",
+    severite: "moyenne",
+    hint: "Bilans reçus du laboratoire en attente de validation par le médecin.",
+  },
+  {
+    code: "facture_a_encaisser",
+    label: "Factures",
+    severite: "haute",
+    hint: "Factures avec un reste dû à encaisser.",
+  },
+  {
+    code: "rdv_a_cloturer",
+    label: "RDV à clôturer",
+    severite: "haute",
+    hint: "Rendez-vous passés jamais pointés dans l'agenda.",
+  },
+  {
+    code: "rdv_a_venir",
+    label: "RDV à venir",
+    severite: "basse",
+    hint: "Prochains rendez-vous planifiés.",
+  },
+];
+
+const ResumeTaches = ({ resume, isMobile, filtre, onFiltrer }) => {
+  const lignes = RESUMES_TACHES.filter((item) => (resume?.[item.code] ?? 0) > 0);
+  if (lignes.length === 0) {
+    return null;
+  }
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: isMobile ? 6 : 8,
+        paddingBottom: isMobile ? 8 : 10,
+      }}
+    >
+      {lignes.map((item) => {
+        const couleur = COULEURS_TACHE[item.severite] ?? COULEURS_TACHE.basse;
+        const actif = filtre === item.code;
+        return (
+          <button
+            key={item.code}
+            type="button"
+            aria-pressed={actif}
+            title={`${item.hint} Cliquer pour ${actif ? "retirer le filtre" : "filtrer cette liste"}.`}
+            onClick={() => onFiltrer?.(actif ? null : item.code)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "3px 10px",
+              borderRadius: "var(--radius-full)",
+              border: `1px solid ${actif ? couleur.color : couleur.border}`,
+              background: actif ? couleur.color : couleur.bg,
+              color: actif ? "var(--color-white)" : couleur.color,
+              fontSize: isMobile ? 11 : 12,
+              fontWeight: 700,
+              lineHeight: 1.5,
+              whiteSpace: "nowrap",
+              cursor: "pointer",
+              fontFamily: "inherit",
+            }}
+          >
+            {item.label}
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minWidth: 18,
+                padding: "0 5px",
+                borderRadius: "var(--radius-full)",
+                background: actif ? "rgba(255, 255, 255, 0.24)" : "var(--color-white)",
+                color: actif ? "var(--color-white)" : couleur.color,
+                fontSize: 11,
+                fontWeight: 800,
+              }}
+            >
+              {resume[item.code]}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 };
@@ -244,6 +349,7 @@ export const PatientsPage = ({
   const [chargementTaches, setChargementTaches] = useState(false);
   const [erreurTaches, setErreurTaches] = useState(null);
   const [pageTaches, setPageTaches] = useState(1);
+  const [filtreTache, setFiltreTache] = useState(null);
   const [chirurgiesPatients, setChirurgiesPatients] = useState(null);
   const [chargementChirurgies, setChargementChirurgies] = useState(false);
   const [erreurChirurgies, setErreurChirurgies] = useState(null);
@@ -388,7 +494,12 @@ export const PatientsPage = ({
     return map;
   }, [tachesPatients]);
   const listeTaches = useMemo(() => {
-    const base = tachesPatients?.patients ?? [];
+    let base = tachesPatients?.patients ?? [];
+    if (filtreTache) {
+      base = base.filter((ligne) =>
+        ligne.taches.some((tache) => tache.code === filtreTache),
+      );
+    }
     const terme = recherche2.trim().toLowerCase();
     if (terme.length < 2) {
       return base;
@@ -398,7 +509,7 @@ export const PatientsPage = ({
         .toLowerCase()
         .includes(terme),
     );
-  }, [tachesPatients, recherche2]);
+  }, [tachesPatients, recherche2, filtreTache]);
   const nbPagesTaches = Math.max(
     1,
     Math.ceil(listeTaches.length / PATIENTS_PAGE_SIZE),
@@ -458,7 +569,9 @@ export const PatientsPage = ({
             page: pageTaches,
             onPageChange: setPageTaches,
             totalRows: listeTaches.length,
-            emptyMessage: "Aucune tâche en attente — tout est à jour.",
+            emptyMessage: filtreTache
+              ? "Aucun patient concerné par ce type de tâche."
+              : "Aucune tâche en attente — tout est à jour.",
           }
         : {
             data: rows,
@@ -1096,12 +1209,24 @@ export const PatientsPage = ({
           setOnglet(id);
           setPage(1);
           setPageTaches(1);
+          setFiltreTache(null);
           setPageChirurgies(1);
         }}
         variant="folder"
         padded={!isMobile}
         isMobile={isMobile}
       />
+      {onglet === "taches" && !chargementTaches && tachesPatients && (
+        <ResumeTaches
+          resume={tachesPatients.resume}
+          isMobile={isMobile}
+          filtre={filtreTache}
+          onFiltrer={(code) => {
+            setFiltreTache(code);
+            setPageTaches(1);
+          }}
+        />
+      )}
       <div
         style={{
           flex: 1,

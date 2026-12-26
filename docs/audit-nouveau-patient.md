@@ -405,3 +405,41 @@ JSDOM sur le bundle complet, bureau puis mobile (390 px) :
 Build `index-qekwEEAb.js`, `eslint` 0 erreur / 18 avertissements.
 
 Suite possible, non faite ici : afficher les interventions dans le dossier patient (bloc « Interventions chirurgicales » à côté des antécédents), via `GET /api/v1/patients/:id/chirurgies`.
+
+---
+
+## 17. Nouvelles tâches : bilan biologique à récupérer, traitement à renouveler
+
+L'onglet « Tâches à faire » ne connaissait que le secrétariat : rendez-vous à pointer, factures à encaisser, coordonnées à compléter. Il ne savait pas dire **« il faut récupérer le bilan biologique de M. X »** ni **« le traitement de Mme Y est à renouveler »**, alors que les données nécessaires existaient déjà (bilans biologiques et prescriptions).
+
+### Deux nouvelles règles (et une troisième offerte par les données)
+
+| Tâche | Règle | Sévérité |
+|---|---|---|
+| **Bilan à récupérer** | bilan au statut `prescrit` sans résultat depuis **2 jours ou plus** : relance du laboratoire | haute au-delà de 7 jours, moyenne ensuite |
+| **Renouvellement** | ordonnance `active` dont l'échéance est **dépassée ou à moins de 14 jours** | haute si expirée, moyenne si elle arrive à échéance |
+| **Bilan à valider** | bilan au statut `reçu`, en attente de validation médicale | moyenne |
+
+Les détails sont explicites plutôt que techniques — c'est une infobulle lue au comptoir :
+
+- « 1 bilan prescrit sans résultat — le plus ancien le 16/12/2026 (Cholestérol total, Triglycérides), prescrit il y a 10 jours. »
+- « 1 bilan reçu en attente de validation — dernier reçu le 24/12/2026 (Glycémie à jeun, HbA1c), il y a 2 jours. »
+- « Ordonnance du 23/11/2026 (Metformine, Acepral Cardio) expirée depuis 3 jours. »
+- « Ordonnance du 02/12/2026 (Amlodipine, Atorvastatine) expire dans 6 jours. »
+
+Les bilans sont lus dans `mockBilans` et les ordonnances dans `mockPrescriptions`, avec le même décalage de dates que le reste des données (`decalerDate`), pour que « il y a 10 jours » soit vrai à l'écran et non un artefact de jeu de données.
+
+### Les ordonnances manquaient pour illustrer le renouvellement
+
+Les 7 prescriptions existantes expiraient toutes à trois mois : aucune n'était renouvelable aujourd'hui. Quatre traitements de fond de 30 jours ont donc été ajoutés à `src/data/mock/ordonnances.js` (médicaments réels du référentiel : Amlodipine, Atorvastatine, Metformine, Acepral Cardio, Levothyrox, Biproten), avec des échéances qui tombent autour d'aujourd'hui — deux déjà expirées, deux dans les deux semaines.
+
+### La liste met en avant ce qui compte
+
+- Les tâches d'un patient sont désormais **triées par gravité**, et trois puces sont visibles par ligne sur ordinateur (une sur mobile) : le renouvellement ou le bilan urgent n'est plus caché derrière un « +2 ».
+- Un **bandeau de synthèse** apparaît au-dessus du tableau : `Bilans à récupérer 4` · `Renouvellements 4` · `Bilans à valider 3` · `Factures 2` · `RDV à clôturer 3` · `RDV à venir 8`. Chaque pastille est un bouton : un clic filtre la liste sur ce type de tâche, un second clic retire le filtre (état `aria-pressed`, filtres remis à zéro au changement d'onglet, message vide dédié).
+
+### Vérifications
+
+JSDOM sur le bundle complet : bandeau `4 / 4 / 3 / 2 / 3 / 8`, filtre « Renouvellements » → 4 patients (Benali, Boudiaf, Bouzidi, Mansouri), filtre « Bilans à récupérer » → 4 patients, filtre « Factures » → 1 patient, désactivation → 9 patients, retour d'onglet → filtre bien réinitialisé, aucun message d'erreur. Les onglets Tous et Chirurgies sont inchangés (10 lignes chacun).
+
+Build `index-CneCF1gP.js`, `eslint` 0 erreur / 18 avertissements.
