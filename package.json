@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint src",
+    "test": "node tools/smartclinic-logic.test.mjs",
     "format": "prettier --write src"
   },
   "dependencies": {

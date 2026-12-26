@@ -159,11 +159,14 @@ export async function apiFetch(texte, req = {}) {
     );
   }
   if (!resultat.ok || !json.success) {
-    throw new ApiError(
+    const erreur = new ApiError(
       resultat.status,
       json.error ?? "API_ERROR",
       json.message ?? json.error ?? `Erreur HTTP ${resultat.status}`,
     );
+    // Détail de validation (ex. erreurs de répartition d'une dépense) s'il existe.
+    if (json.details) erreur.details = json.details;
+    throw erreur;
   }
   return json.data;
 }

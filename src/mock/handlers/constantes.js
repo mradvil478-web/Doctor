@@ -1,4 +1,6 @@
+import { interpretConstantes } from "../../utils/vitals.js";
 import { constantes } from "../consultationsDb.js";
+import { db } from "../db.js";
 import { fail, ok } from "../core.js";
 import { parPatient } from "./antecedents.js";
 import { repondreConstantes, toConstantesApi } from "./facturationDb.js";
@@ -84,6 +86,34 @@ get("/api/v1/constantes/stats/:id", (req) => {
           }
         : null,
     ),
+    // Interprétation SmartClinic (bandes adultes) de la dernière mesure,
+    // uniquement si le patient est adulte à la date de mesure (sinon
+    // referenceAvailable=false et niveaux "none", jamais "normal" déduit).
+    derniere_interpretation: (() => {
+      const derniere = resultat[resultat.length - 1] ?? null;
+      if (!derniere) return null;
+      const naissance = db.patients.find(
+        (p) => p.patient_id === req.params[0],
+      )?.date_naissance;
+      const mesure = String(derniere.date_mesure ?? "").slice(0, 10);
+      const ms18 = naissance
+        ? new Date(`${naissance}T00:00:00`).getTime() + 18 * 365.25 * 86400000
+        : null;
+      const adulte =
+        ms18 != null &&
+        !Number.isNaN(ms18) &&
+        new Date(`${mesure}T00:00:00`).getTime() >= ms18;
+      const interp = interpretConstantes(derniere, adulte);
+      return {
+        date_mesure: derniere.date_mesure,
+        reference_adulte: adulte,
+        reference_available: interp.referenceAvailable,
+        imc: interp.imc,
+        worst: interp.worst,
+        out: interp.out,
+        readings: interp.readings,
+      };
+    })(),
     evolution_poids_30j:
       resultatFiltresMappes.length >= 2
         ? {

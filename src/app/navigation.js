@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
-import { ListFilter, Settings, UserCog, UserRound, Users } from "lucide-react";
+import {
+  Armchair,
+  CalendarDays,
+  ListFilter,
+  Settings,
+  UserCog,
+  UserRound,
+  Users,
+  Wallet,
+} from "lucide-react";
 
 export const APP_NAME = "SmartClinic Pro";
 
@@ -42,6 +51,9 @@ const ROUTE_PATHS = {
   Patients: "/patients",
   Dossier: "/patients",
   Visite: "/patients",
+  Agenda: "/agenda",
+  SalleAttente: "/salle-attente",
+  Finances: "/finances",
   Utilisateurs: "/utilisateurs",
   Parametres: "/parametres",
   MonEspace: "/mon-espace",
@@ -70,6 +82,21 @@ export function pushRoute(nav) {
 
 export function parseLocation() {
   const pathname = window.location.pathname;
+  if (/^\/agenda\/?$/.test(pathname)) {
+    return {
+      route: "Agenda",
+    };
+  }
+  if (/^\/salle-attente\/?$/.test(pathname)) {
+    return {
+      route: "SalleAttente",
+    };
+  }
+  if (/^\/finances\/?$/.test(pathname)) {
+    return {
+      route: "Finances",
+    };
+  }
   if (/^\/utilisateurs\/?$/.test(pathname)) {
     return {
       route: "Utilisateurs",
@@ -133,6 +160,7 @@ const PERMISSIONS_ASSISTANT = [
   "agenda.voir",
   "agenda.modifier",
   "caisse.voir",
+  "compta.voir_perso",
 ];
 
 export function buildSession(utilisateur) {
@@ -172,10 +200,31 @@ export function buildSession(utilisateur) {
 
 export const NAV_ITEMS = [
   {
+    id: "agenda",
+    label: "Agenda",
+    icon: CalendarDays,
+    routeName: "Agenda",
+    perm: "agenda.voir",
+  },
+  {
+    id: "salle-attente",
+    label: "Salle d’attente",
+    icon: Armchair,
+    routeName: "SalleAttente",
+    perm: "agenda.voir",
+  },
+  {
     id: "patients",
     label: "Patients",
     icon: Users,
     routeName: "Patients",
+  },
+  {
+    id: "finances",
+    label: "Finances",
+    icon: Wallet,
+    routeName: "Finances",
+    perm: "compta.voir_perso",
   },
   {
     id: "listes-consultation",

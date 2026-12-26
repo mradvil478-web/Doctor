@@ -80,4 +80,16 @@ export const facturationApi = {
     }),
   getActesConsultation: (valeur) =>
     apiFetch(`${FACTURATION_URL}/consultation-actes/${valeur}`),
+  // SmartClinic : résumé finances + revenus individuels par médecin.
+  getResume: () => apiFetch(`${FACTURATION_URL}/resume`),
+  getDepenses: () => apiFetch(`${FACTURATION_URL}/depenses`),
+  // Création validée côté mock : parts entières, somme = total, médecins actifs distincts.
+  // Lève une ApiError avec `details` (erreurs par champ/ligne) si la répartition est invalide.
+  // L'ApiError portera `details` (erreurs de répartition) si le mock les renvoie.
+  creerDepense: (valeur) =>
+    apiFetch(`${FACTURATION_URL}/depenses`, {
+      method: "POST",
+      body: JSON.stringify(valeur),
+    }),
+  getFactures: () => apiFetch(`${FACTURATION_URL}/factures`),
 };

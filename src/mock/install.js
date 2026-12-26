@@ -45,6 +45,9 @@ import "./handlers/facturation.js";
 import "./handlers/bilans.js";
 import "./handlers/imageries.js";
 import "./handlers/divers.js";
+// Endpoints SmartClinic (catalogues, créneaux, finances, fréquences) — en dernier
+// pour ne jamais masquer les routes historiques du Doctor.
+import "./handlers/smartclinic.js";
 
 const LISTES_GENERIQUES = [
   [/^\/api\/v1\/actes-medicaux(\/.*)?$/, () => mockActes],

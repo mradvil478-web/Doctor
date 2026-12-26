@@ -7,6 +7,9 @@ import { ParametresPage } from "../features/parametres/ParametresPage.jsx";
 import { DossierPatientPage } from "../features/patients/DossierPatientPage.jsx";
 import { PatientsPage } from "../features/patients/PatientsPage.jsx";
 import { UtilisateursPage } from "../features/utilisateurs/UtilisateursPage.jsx";
+import { AgendaPage } from "../features/agenda/AgendaPage.jsx";
+import { SalleAttentePage } from "../features/agenda/SalleAttentePage.jsx";
+import { FinancesPage } from "../features/finances/FinancesPage.jsx";
 
 export function renderPage(
   valeur,
@@ -85,6 +88,30 @@ export function renderPage(
           specialiteId={personne.specialiteId}
           nomSpecialite={personne.nomSpecialite}
           isMobile={isMobile}
+        />
+      );
+    case "Agenda":
+      return (
+        <AgendaPage
+          medecinId={personne.medecinId}
+          onNavigate={onNavigate}
+          isMobile={isMobile}
+        />
+      );
+    case "SalleAttente":
+      return (
+        <SalleAttentePage onNavigate={onNavigate} isMobile={isMobile} />
+      );
+    case "Finances":
+      return personne.permissions.has("*") ||
+        personne.permissions.has("caisse.voir") ||
+        personne.permissions.has("compta.voir_perso") ? (
+        <FinancesPage isMobile={isMobile} />
+      ) : (
+        <EmptyState
+          icon={<ShieldAlert size={20} />}
+          title="Accès finances restreint"
+          body="La consultation des finances nécessite la permission de caisse du cabinet."
         />
       );
     case "MonEspace":

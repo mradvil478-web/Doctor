@@ -9,6 +9,7 @@ import {
   fail,
   ok,
 } from "../core.js";
+import { catalogueAnalysesExtras } from "../smartclinicCatalogs.js";
 import { db, findMedecinByUtilisateur, utilisateurCourantId } from "../db.js";
 import { del, get, patch, post } from "../router.js";
 
@@ -788,6 +789,13 @@ get("/api/v1/bilans/catalogue-analyses", () => {
       parCle.set(catalogueAnalyse.code_analyse, {
         ...catalogueAnalyse,
       });
+    }
+  }
+  // Extras du catalogue SmartClinic (398 analyses → celles absentes du catalogue
+  // Doctor, dédoublonnées par libellé normalisé ; champs categorie/jeune ajoutés).
+  for (const extra of catalogueAnalysesExtras()) {
+    if (!parCle.has(extra.code_analyse)) {
+      parCle.set(extra.code_analyse, { ...extra });
     }
   }
   return ok(

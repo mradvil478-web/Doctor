@@ -16,6 +16,7 @@ import {
   jsonResponse,
   retirerAccents,
 } from "../core.js";
+import { invoiceDetailStatus } from "../../utils/invoicing.js";
 import { findMedecinByUtilisateur } from "../db.js";
 import { getIdentitePatient } from "../mappers.js";
 
@@ -174,6 +175,13 @@ export function toFactureApi(facture) {
     date_facture: facture.date_facture,
     date_echeance: facture.date_echeance ?? null,
     statut: getStatutFacture(facture),
+    // Ajout SmartClinic (lib/invoicing.ts) : payee/partielle/en_attente/en_retard.
+    // Le champ `statut` historique ci-dessus reste inchangé pour les consommateurs existants.
+    statut_detail: invoiceDetailStatus({
+      ...facture,
+      montant_total: facture2.total,
+      montant_paye: facture2.paye,
+    }),
     lignes: mapLignesFacture(facture),
     sous_total: facture2.sous_total,
     remise_montant: facture2.remise_montant,

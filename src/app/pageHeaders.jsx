@@ -1,10 +1,13 @@
 import {
+  Armchair,
+  CalendarDays,
   ListFilter,
   Settings,
   Stethoscope,
   UserCog,
   UserRound,
   Users,
+  Wallet,
 } from "lucide-react";
 
 export function getPageHeaders() {
@@ -33,6 +36,21 @@ export function getPageHeaders() {
       title: "Paramètres",
       subtitle: "Configuration du cabinet et préférences",
       icon: Settings,
+    },
+    Agenda: {
+      title: "Agenda",
+      subtitle: "Rendez-vous du jour et créneaux libres",
+      icon: CalendarDays,
+    },
+    SalleAttente: {
+      title: "Salle d'attente",
+      subtitle: "File des patients présents et appel",
+      icon: Armchair,
+    },
+    Finances: {
+      title: "Finances",
+      subtitle: "Factures, encaissements, dépenses et revenus par médecin",
+      icon: Wallet,
     },
     MonEspace: {
       title: "Mon espace",

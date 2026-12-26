@@ -1,5 +1,6 @@
 import { mockMedecins } from "../../data/mock/utilisateurs.js";
-import { fail, jsonResponse, normaliser, ok } from "../core.js";
+import { matchesSearchFields } from "../../utils/searchNormalization.js";
+import { fail, jsonResponse, ok } from "../core.js";
 import { db } from "../db.js";
 import { getStatsPatient, toPatientResume } from "../mappers.js";
 import { del, get, patch, post, put } from "../router.js";
@@ -30,16 +31,16 @@ get("/api/v1/patients", (req) => {
   );
   let patientsFiltres = db.patients.filter((patient) => !patient.deleted_at);
   if (terme) {
+    // Recherche multi-termes SmartClinic : « benali karim » trouve le patient
+    // même si nom et prénom sont dans des champs séparés (avant : un seul
+    // sous-chaîne normalisée sur le nom complet collé).
     patientsFiltres = patientsFiltres.filter((patient) =>
-      [
+      matchesSearchFields(terme, [
         patient.nom,
         patient.prenom,
         patient.numero_dossier,
-        `${patient.nom} ${patient.prenom}`,
-        `${patient.prenom} ${patient.nom}`,
-      ]
-        .filter(Boolean)
-        .some((element) => normaliser(element).includes(normaliser(terme))),
+        patient.telephone,
+      ]),
     );
   }
   if (telephone) {

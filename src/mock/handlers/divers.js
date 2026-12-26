@@ -31,6 +31,14 @@ import {
   toLigneOrdonnance,
 } from "../ordonnancesDb.js";
 import {
+  matchesSearchFields,
+  normalizeSearchTerm,
+} from "../../utils/searchNormalization.js";
+import {
+  diagnosticsSmartClinicRows,
+  motifsSmartClinicRows,
+} from "../smartclinicCatalogs.js";
+import {
   listerDiagnostics,
   listerMotifs,
   rechercherDiagnostics,
@@ -41,7 +49,35 @@ get("/api/v1/motifs/specialite/:id", (req) =>
   ok(listerMotifs(req.params[0] ?? null)),
 );
 
-get("/api/v1/motifs", () => ok(listerMotifs()));
+// Sans requête : motifs Doctor historiques (inchangé). Avec ?q= : résultats Doctor
+// + catalogue SmartClinic (synonymes inclus), dédoublonnés par libellé normalisé.
+get("/api/v1/motifs", (req) => {
+  const q = (req.url.searchParams.get("q") ?? "").trim();
+  const natifs = listerMotifs();
+  if (!q) return ok(natifs);
+  const natifsFiltres = natifs.filter((motif) =>
+    matchesMotifQuery(motif, q),
+  );
+  const libellesNatifs = new Set(
+    natifs.map((motif) => normalizeSearchTerm(motif.libelle)),
+  );
+  const extras = motifsSmartClinicRows().filter(
+    (motif) =>
+      !libellesNatifs.has(normalizeSearchTerm(motif.libelle)) &&
+      matchesMotifQuery(motif, q),
+  );
+  return ok([...natifsFiltres, ...extras]);
+});
+
+function matchesMotifQuery(row, q) {
+  return matchesSearchFields(q, [
+    row.libelle,
+    row.groupe,
+    ...(row.synonymes ?? []),
+    row.nom_specialite,
+    row.specialites_indicatives,
+  ]);
+}
 
 patch("/api/v1/motifs/:id", (req) => {
   const motif = listerMotifs().find(
@@ -68,18 +104,48 @@ get("/api/v1/diagnostics/search", (req) => {
   const limitParam = Number(params.get("limit"));
   const offsetParam = Number(params.get("offset"));
   const estMdoParam = params.get("estMdo") ?? params.get("est_mdo");
-  return ok(
-    rechercherDiagnostics({
-      specialiteId: params.get("specialite_id") ?? null,
-      q: (params.get("q") ?? "").trim(),
-      estMdo: estMdoParam === null ? null : estMdoParam === "true",
-      limit:
-        params.get("limit") !== null && Number.isFinite(limitParam)
-          ? limitParam
-          : null,
-      offset: Number.isFinite(offsetParam) ? offsetParam : 0,
-    }),
-  );
+  const q = (params.get("q") ?? "").trim();
+  const estMdo = estMdoParam === null ? null : estMdoParam === "true";
+  const specialiteId = params.get("specialite_id") ?? null;
+  if (!q && !specialiteId) {
+    // Comportement historique inchangé quand il n'y a ni recherche ni filtre spécialité.
+    return ok(
+      rechercherDiagnostics({
+        specialiteId,
+        q,
+        estMdo,
+        limit:
+          params.get("limit") !== null && Number.isFinite(limitParam)
+            ? limitParam
+            : null,
+        offset: Number.isFinite(offsetParam) ? offsetParam : 0,
+      }),
+    );
+  }
+  // Recherche/filtre : diagnostics Doctor + extras SmartClinic (synonymes inclus),
+  // dédoublonnés par libellé normalisé, médecin/spécialité native prioritaire.
+  const natifs = listerDiagnostics({ specialiteId, q, estMdo });
+  const libellesNatifs = new Set(natifs.map((d) => normalizeSearchTerm(d.libelle)));
+  const extras =
+    estMdo === true
+      ? []
+      : diagnosticsSmartClinicRows().filter(
+          (d) =>
+            !libellesNatifs.has(normalizeSearchTerm(d.libelle)) &&
+            matchesSearchFields(q, [
+              d.libelle,
+              d.groupe,
+              ...(d.synonymes ?? []),
+              d.specialites_indicatives,
+            ]),
+        );
+  const fusion = [...natifs, ...extras];
+  const offset = Number.isFinite(offsetParam) && offsetParam > 0 ? offsetParam : 0;
+  const rows =
+    params.get("limit") !== null && Number.isFinite(limitParam)
+      ? fusion.slice(offset, offset + limitParam)
+      : fusion.slice(offset);
+  return ok({ total: fusion.length, rows });
 });
 
 get("/api/v1/diagnostics/mdo", () => {

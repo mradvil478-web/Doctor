@@ -1,12 +1,10 @@
-import { fail, ok, retirerAccents } from "../core.js";
+import { medicineSearchScore } from "../../utils/searchNormalization.js";
+import { fail, ok } from "../core.js";
 import { db } from "../db.js";
 import { findMedicament, toMedicamentApi } from "../medicamentsDb.js";
 import { get } from "../router.js";
 
 get("/api/v1/medicaments", (req) => {
-  const terme = retirerAccents(
-    req.url.searchParams.get("q") ?? "",
-  ).toLowerCase();
   const classification = req.url.searchParams.get("classification");
   const liste = req.url.searchParams.get("liste");
   const typeProduit = req.url.searchParams.get("type_produit");
@@ -14,18 +12,28 @@ get("/api/v1/medicaments", (req) => {
   const disponibilite = req.url.searchParams.get("disponibilite");
   const actif = req.url.searchParams.get("actif");
   let medicamentsMappes = db.medicaments.map(toMedicamentApi);
-  if (terme) {
-    medicamentsMappes = medicamentsMappes.filter((medicament) =>
-      [
-        medicament.dci,
-        medicament.dci_base,
-        medicament.nom_marque,
-        medicament.laboratoire,
-      ].some(
-        (item) =>
-          item && retirerAccents(String(item)).toLowerCase().includes(terme),
-      ),
-    );
+  // Classement SmartClinic (medicineSearchScore) : marque exacte/prefixe d'abord,
+  // termes pouvant se répartir sur plusieurs champs — au lieu d'un simple includes.
+  const requete = (req.url.searchParams.get("q") ?? "").trim();
+  if (requete) {
+    medicamentsMappes = medicamentsMappes
+      .map((medicament) => ({
+        medicament,
+        score: medicineSearchScore(requete, medicament.nom_marque, [
+          medicament.dci,
+          medicament.dci_base,
+          medicament.laboratoire,
+          medicament.forme,
+          medicament.dosage,
+        ]),
+      }))
+      .filter((item) => item.score !== null)
+      .sort(
+        (a, b) =>
+          a.score - b.score ||
+          String(a.medicament.dci).localeCompare(String(b.medicament.dci), "fr"),
+      )
+      .map((item) => item.medicament);
   }
   if (classification) {
     medicamentsMappes = medicamentsMappes.filter(

@@ -18,6 +18,12 @@ export async function getListesConsultation(medecinId) {
   };
 }
 
+// Fréquences réelles du médecin (SmartClinic frequent-reasons/diagnoses),
+// comptées sur ses consultations terminées — remplace les compteurs fabriqués.
+export async function getFrequencesMedecin(medecinId) {
+  return apiFetch(`${MEDECINS_URL}/${medecinId}/frequences`);
+}
+
 export async function updateListesConsultation(valeur, donnees) {
   return apiFetch(`${MEDECINS_URL}/${valeur}/listes-consultation`, {
     method: "PUT",

@@ -15,6 +15,7 @@ import {
   utilisateurCourantId,
 } from "../db.js";
 import { findMedicament } from "../medicamentsDb.js";
+import { allergenNamesMatch } from "../smartclinicCatalogs.js";
 import { del, get, patch, post } from "../router.js";
 
 export const parPatient = (valeur, patientId) =>
@@ -686,6 +687,17 @@ function verifierAllergie(patientId, req, medicament) {
           }
         }
       }
+    }
+    // Rapprochement catalogue SmartClinic (168 allergènes) : libellé identique ou
+    // synonyme explicitement connu seulement — jamais de réactivité croisée déduite
+    // entre molécules distinctes (ex. pénicilline ≠ amoxicilline restent séparées).
+    if (
+      !typeCorrespondance &&
+      (allergenNamesMatch(allergie.dci, resultat.dci) ||
+        allergenNamesMatch(allergie.dci, resultat.nom_affiche) ||
+        allergenNamesMatch(allergie.classe_therapeutique, resultat.dci))
+    ) {
+      typeCorrespondance = "catalogue";
     }
     if (!typeCorrespondance) {
       continue;
