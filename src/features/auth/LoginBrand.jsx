@@ -1,4 +1,5 @@
 import { CheckCircle2, Shield, Stethoscope } from "lucide-react";
+import { CabinetLogo } from "../../components/ui/CabinetLogo.jsx";
 import { APP_SUBTITLE, APP_TITLE } from "./authConstants.js";
 
 const POINTS_FORTS = [
@@ -22,9 +23,15 @@ export const LoginBrand = ({ serverStatus = "checking", serverVersion }) => {
   return (
     <aside className="login-brand" aria-label="Présentation de Smart Clinic">
       <div className="login-brand__lockup">
-        <span className="login-brand__mark" aria-hidden="true">
-          <Stethoscope size={22} />
-        </span>
+        <CabinetLogo
+          size={44}
+          className="login-brand__logo"
+          fallback={
+            <span className="login-brand__mark" aria-hidden="true">
+              <Stethoscope size={22} />
+            </span>
+          }
+        />
         <span>
           <span className="login-brand__name">{APP_TITLE}</span>
           <span className="login-brand__kicker">{APP_SUBTITLE}</span>

@@ -30,7 +30,14 @@ après la suppression du compte GitHub.
 - Les noms de fichiers et de variables ont été recréés. Certains restent génériques (`valeur`, `resultat`, `item`).
 - Les commentaires d'origine, les éventuels types et tests, et l'historique Git ne sont pas récupérables.
 - L'API est simulée dans le navigateur (`src/mock`, `src/data/mock`). Aucun serveur réel n'est inclus.
-- Le logo du cabinet manquait déjà sur le site publié. Pour l'ajouter : `public/assets/logo-cabinet.png`.
+- Le logo du cabinet est fourni : `public/assets/logo-cabinet.png` (256 px, PNG).
+
+## Performance
+
+Le référentiel des médicaments (`src/data/mock/medicaments.json`, 5,9 Mo) n'est plus
+importé au démarrage : il est chargé à la demande, dans un chunk séparé, juste après
+le premier rendu (puis mémoïsé). L'écran de connexion et le premier affichage ne
+dépendent donc plus de ces 5,9 Mo. Chunk principal : ~1,08 Mo (257 Ko gzip).
 
 ## Organisation
 

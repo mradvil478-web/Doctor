@@ -26,7 +26,7 @@ import {
   mockVersionsSchema,
 } from "../data/mock/specialites.js";
 import { fail, lireTokenMock, ok, parseBody } from "./core.js";
-import { utilisateurCourantId } from "./db.js";
+import { assurerMedicaments, utilisateurCourantId } from "./db.js";
 import { routes } from "./router.js";
 
 // L'ordre compte : la première route qui correspond gagne.
@@ -74,9 +74,16 @@ const ROUTES_PAGINEES = [
   /^\/api\/v1\/(consultations|constantes|bilans|rappels|attente|caisse|facturation)/,
 ];
 
+// Routes qui n'ont pas besoin du référentiel des médicaments : la connexion
+// et la sonde de santé doivent répondre sans attendre ses ~6 Mo.
+const ROUTES_SANS_REFERENTIEL = /^(\/health|\/api\/v1\/auth\/)/;
+
 async function handleRequest(url, req) {
   const method = (req?.method ?? "GET").toUpperCase();
   const pathname = url.pathname.replace(/\/+$/, "") || "/";
+  if (!ROUTES_SANS_REFERENTIEL.test(pathname)) {
+    await assurerMedicaments();
+  }
   const body = await parseBody(req);
   const authorization =
     new Headers(req?.headers ?? {}).get("Authorization") ?? "";

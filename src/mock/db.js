@@ -1,5 +1,5 @@
 import { mockAttente, mockConges, mockRdvs } from "../data/mock/agenda.js";
-import { mockMedicaments } from "../data/mock/medicaments.js";
+import { chargerMedicaments } from "../data/mock/medicaments.js";
 import { mockNotifications, mockRappels } from "../data/mock/notifications.js";
 import {
   mockAllergies,
@@ -25,10 +25,39 @@ export const db = {
   attente: clone(mockAttente),
   notifications: clone(mockNotifications),
   rappels: clone(mockRappels),
-  medicaments: clone(mockMedicaments),
+  // Rempli à la demande par assurerMedicaments() (voir plus bas).
+  medicaments: [],
   antecedents: clone(mockAntecedents),
   allergies: clone(mockAllergies),
 };
+
+// Le référentiel des médicaments est volumineux : il est chargé dans un
+// chunk séparé, mémoïsé ici. Les requêtes de l'API simulée attendent cette
+// promesse avant d'être servies (voir handleRequest dans mock/install.js),
+// pour qu'aucune route ne travaille sur un référentiel vide.
+let promesseMedicaments = null;
+
+export function assurerMedicaments() {
+  if (!promesseMedicaments) {
+    promesseMedicaments = chargerMedicaments()
+      .then((liste) => {
+        db.medicaments = liste;
+        return liste;
+      })
+      .catch((erreur) => {
+        // On laisse l'application fonctionner sans référentiel plutôt que de
+        // bloquer toutes les routes ; un prochain appel retentera le chargement.
+        promesseMedicaments = null;
+        console.warn("[MockAPI] référentiel des médicaments indisponible", erreur);
+        return [];
+      });
+  }
+  return promesseMedicaments;
+}
+
+export function prechargerMedicaments() {
+  assurerMedicaments();
+}
 
 export let utilisateurCourantId = "usr-001";
 

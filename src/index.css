@@ -54,6 +54,7 @@
   --color-text-secondary: #47606f;
   --color-text-muted: #566f7d;
   --color-text-faint: #5b7380;
+  --color-placeholder: #5b7380;
   --color-text-disabled: #c6d3da;
   --color-surface: #f4f7f8;
   --color-primary: #057a86;
@@ -668,7 +669,7 @@
   }
   input::placeholder,
   textarea::placeholder {
-    color: var(--color-text-faint);
+    color: var(--color-placeholder);
   }
   ::-webkit-scrollbar {
     width: 10px;
@@ -1006,6 +1007,11 @@
     padding: var(--spacing-4);
     justify-content: center;
   }
+  .cabinet-logo {
+    display: block;
+    flex-shrink: 0;
+    object-fit: contain;
+  }
   .sidebar__brand-icon {
     border-radius: var(--radius-md);
     background: linear-gradient(
@@ -1105,7 +1111,7 @@
     font-weight: 700;
     box-shadow:
       inset 0 1px #ffffff2e,
-      0 4px 14px #0aa3ae47;
+      0 4px 14px #067c8847;
   }
   .nav-item svg {
     flex-shrink: 0;
@@ -1577,6 +1583,10 @@
     align-items: center;
     gap: var(--spacing-3);
   }
+  .login-brand__logo {
+    border-radius: var(--radius-lg);
+    box-shadow: 0 0 0 1px #ffffff2e;
+  }
   .login-brand__mark {
     display: flex;
     align-items: center;
@@ -1842,7 +1852,7 @@
     font-size: 16px;
   }
   .login-field__input::placeholder {
-    color: var(--color-text-faint);
+    color: var(--color-placeholder);
   }
   .login-field__toggle {
     display: flex;
@@ -2542,6 +2552,9 @@
   }
   .tab-bar__item {
     scroll-snap-align: start;
+  }
+  .nav-item {
+    min-height: var(--touch-target);
   }
   /* Mobile : le panneau de marque devient un bandeau compact, puis le
      formulaire, puis les comptes de démonstration — un seul flux vertical. */
