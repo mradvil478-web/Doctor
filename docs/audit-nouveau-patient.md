@@ -321,3 +321,34 @@ La même phrase était reconstruite à la main dans **cinq** endroits (liste des
 Une seule fonction fait désormais foi : `decrireIdentitePatient(patient)` dans `src/utils/age.js`, qui renvoie `resume` (puce compacte) et `detail` (infobulle : « Garçon · 3 semaines et 5 jours · né le 30/11/2026 »). Cas couverts : né aujourd'hui (« Fille · Née aujourd'hui »), date future (« À naître », sans sexe), sexe inconnu (segment omis), moins de 28 jours comptés en jours, mineurs avec les mois.
 
 `formatAge` renvoie maintenant « Aujourd'hui » au lieu de « Né aujourd'hui » (l'âge ne connaît pas le sexe) et `formatNaissance(texte, sexe)` gère l'accord.
+
+---
+
+## 15. Onglet « Tâches à faire » dans la liste des patients
+
+La page Patients n'avait qu'un onglet (« Tous ») dont l'identifiant actif était **codé en dur** (`activeId="tous"`), donc aucune place pour un second filtre. La barre compte désormais deux onglets, dans cet ordre : **Tous** puis **Tâches à faire**, avec un compteur réel sur chacun.
+
+| Avant | Après |
+|---|---|
+| `<Tabs tabs={[{ id: "tous" }]} activeId="tous" onChange={() => setPage(1)}>` | état `onglet`, second onglet `taches`, compteurs 12 et 9, `onChange` remet les deux paginations à la page 1 |
+| Une seule liste, sans notion de travail en attente | Une seconde liste : les patients qui ont quelque chose à faire, groupés par priorité, avec le détail en infobulle |
+
+Les tâches ne sont pas une saisie : elles sont **calculées** à partir des données du cabinet, ce qui évite un écran de plus à maintenir.
+
+| Tâche | Règle | Sévérité |
+|---|---|---|
+| Rendez-vous à clôturer | rendez-vous au statut `planifie` dont la date est passée (pointage oublié) | haute |
+| Facture à encaisser | facture ni payée, ni annulée, ni brouillon, avec un reste dû (`reste_du > 0`) | haute |
+| Coordonnées à compléter | ni téléphone ni email : patient injoignable | moyenne |
+| Rendez-vous à venir | prochain rendez-vous planifié, avec date et heure | basse |
+
+Chaîne ajoutée : `src/mock/tachesPatients.js` (calcul + tri haute → basse, puis nombre de tâches, puis nom) → route `GET /api/v1/patients/taches`, déclarée **avant** `GET /api/v1/patients/:id` pour ne pas être capturée par le paramètre → `getTachesPatients()` dans `services/patientsApi.js` → onglet.
+
+Côté interface :
+
+- les tâches d'un patient s'affichent en puces sous sa ligne (2 sur ordinateur, 1 sur mobile, les autres résumées en « +N »), chacune avec une infobulle qui donne le détail : « 1 rendez-vous passé non clôturé — le plus ancien le 25/12/2026 », « 2 factures en attente · 4 500 DA à encaisser » ;
+- les données sont préchargées à l'ouverture de la page, donc le compteur de l'onglet est juste tout de suite (pas de « 0 » trompeur) ;
+- le tableau garde ses colonnes, son tri et son aperçu au clic ; la pagination de l'onglet Tâches est indépendante (`pageTaches`) et la recherche agit aussi sur cette liste ;
+- état vide explicite : « Aucune tâche en attente — tout est à jour. »
+
+Vérifié en JSDOM sur le bundle complet : onglets `Tous 12` / `Tâches à faire 9`, bascule (9 lignes, puces et infobulles présentes), filtre « Bouzidi » (1 ligne), retour à Tous (10 lignes, aucune puce), aperçu patient ouvert depuis l'onglet Tâches, modale « Nouveau patient » intacte (8 champs), zéro erreur console. Build `index-3WbMsTG4.js`, `eslint` 0 erreur / 18 avertissements.

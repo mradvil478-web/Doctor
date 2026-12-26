@@ -59,6 +59,14 @@ export async function searchPatients(valeur = {}) {
   return fetchPatientsPage(params2 ? `?${params2}` : "");
 }
 
+/**
+ * Patients ayant des tâches en attente (rendez-vous à clôturer, factures à
+ * encaisser, coordonnées manquantes) + compteurs par type de tâche.
+ */
+export async function getTachesPatients() {
+  return apiFetch("/api/v1/patients/taches");
+}
+
 export async function getPatient(valeur) {
   return apiFetch(`/api/v1/patients/${valeur}`);
 }

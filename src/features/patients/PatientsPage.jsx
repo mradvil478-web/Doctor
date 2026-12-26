@@ -3,6 +3,7 @@ import {
   Archive,
   Baby,
   CircleCheck,
+  ClipboardList,
   LoaderCircle,
   Plus,
   Search,
@@ -24,7 +25,11 @@ import {
   estPatientMineur,
 } from "./PatientPreview.jsx";
 import { useIsMobile } from "../../hooks/useIsMobile.js";
-import { getPatient, searchPatients } from "../../services/patientsApi.js";
+import {
+  getPatient,
+  getTachesPatients,
+  searchPatients,
+} from "../../services/patientsApi.js";
 import {
   TRANCHES_AGE,
   decrireIdentitePatient,
@@ -83,6 +88,87 @@ function usePatientsSearch(valeur) {
   };
 }
 
+const COULEURS_TACHE = {
+  haute: {
+    bg: "var(--color-danger-bg)",
+    border: "var(--color-danger-border)",
+    color: "var(--color-danger)",
+  },
+  moyenne: {
+    bg: "var(--color-warn-bg)",
+    border: "var(--color-warn-border)",
+    color: "var(--color-warn)",
+  },
+  basse: {
+    bg: "var(--color-surface)",
+    border: "var(--color-border)",
+    color: "var(--color-text-muted)",
+  },
+};
+
+const TachesDuPatient = ({ taches, isMobile, maxVisibles = 2 }) => {
+  const limite = isMobile ? 1 : maxVisibles;
+  const visibles = taches.slice(0, limite);
+  const restantes = taches.slice(limite);
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 4,
+        marginTop: 4,
+      }}
+    >
+      {visibles.map((tache) => {
+        const couleur = COULEURS_TACHE[tache.severite] ?? COULEURS_TACHE.basse;
+        return (
+          <span
+            key={tache.code}
+            title={tache.detail}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 3,
+              maxWidth: "100%",
+              padding: "1px 6px",
+              borderRadius: "var(--radius-full)",
+              border: `1px solid ${couleur.border}`,
+              background: couleur.bg,
+              color: couleur.color,
+              fontSize: 11,
+              fontWeight: 700,
+              lineHeight: 1.5,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {tache.label}
+            {tache.nb > 1 ? ` ×${tache.nb}` : ""}
+          </span>
+        );
+      })}
+      {restantes.length > 0 && (
+        <span
+          title={restantes.map((tache) => tache.detail).join(" · ")}
+          style={{
+            padding: "1px 6px",
+            borderRadius: "var(--radius-full)",
+            border: "1px solid var(--color-border)",
+            background: "var(--color-surface)",
+            color: "var(--color-text-muted)",
+            fontSize: 11,
+            fontWeight: 700,
+            lineHeight: 1.5,
+            cursor: "default",
+          }}
+        >
+          +{restantes.length}
+        </span>
+      )}
+    </div>
+  );
+};
+
 const PATIENTS_PAGE_SIZE = 10;
 
 export const PatientsPage = ({
@@ -95,6 +181,11 @@ export const PatientsPage = ({
   const [recherche, setRecherche] = useState("");
   const [recherche2, setRecherche2] = useState("");
   const [page, setPage] = useState(1);
+  const [onglet, setOnglet] = useState("tous");
+  const [tachesPatients, setTachesPatients] = useState(null);
+  const [chargementTaches, setChargementTaches] = useState(false);
+  const [erreurTaches, setErreurTaches] = useState(null);
+  const [pageTaches, setPageTaches] = useState(1);
   const [patientId, setPatientId] = useState(null);
   const [isOpen, setIsOpen] = useState(false);
   const [creationOuverte, setCreationOuverte] = useState(false);
@@ -123,6 +214,26 @@ export const PatientsPage = ({
       setPage(nbPages);
     }
   }, [page, nbPages]);
+  const chargerTaches = useCallback(async () => {
+    setChargementTaches(true);
+    setErreurTaches(null);
+    try {
+      const resultat = await getTachesPatients();
+      setTachesPatients(resultat);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Erreur de chargement";
+      setErreurTaches(message);
+      toast.error("Tâches à faire", message);
+    } finally {
+      setChargementTaches(false);
+    }
+  }, [toast]);
+  useEffect(() => {
+    if (tachesPatients === null && !chargementTaches) {
+      chargerTaches();
+    }
+  }, [tachesPatients, chargementTaches, chargerTaches]);
   useEffect(() => {
     if (!editRequestPatientId) {
       return;
@@ -203,6 +314,38 @@ export const PatientsPage = ({
     }),
     [rows],
   );
+  const tachesParPatient = useMemo(() => {
+    const map = new Map();
+    for (const ligne of tachesPatients?.patients ?? []) {
+      map.set(ligne.patient_id, ligne.taches);
+    }
+    return map;
+  }, [tachesPatients]);
+  const listeTaches = useMemo(() => {
+    const base = tachesPatients?.patients ?? [];
+    const terme = recherche2.trim().toLowerCase();
+    if (terme.length < 2) {
+      return base;
+    }
+    return base.filter((ligne) =>
+      `${ligne.nom} ${ligne.prenom} ${ligne.numero_dossier}`
+        .toLowerCase()
+        .includes(terme),
+    );
+  }, [tachesPatients, recherche2]);
+  const nbPagesTaches = Math.max(
+    1,
+    Math.ceil(listeTaches.length / PATIENTS_PAGE_SIZE),
+  );
+  useEffect(() => {
+    if (pageTaches > nbPagesTaches) {
+      setPageTaches(nbPagesTaches);
+    }
+  }, [pageTaches, nbPagesTaches]);
+  const tachesPage = useMemo(() => {
+    const debut = (pageTaches - 1) * PATIENTS_PAGE_SIZE;
+    return listeTaches.slice(debut, debut + PATIENTS_PAGE_SIZE);
+  }, [listeTaches, pageTaches]);
   const hauteurControle = isMobile ? 40 : 34;
   const objet2 = {
     display: "inline-flex",
@@ -379,6 +522,13 @@ export const PatientsPage = ({
                   </>
                 )}
               </div>
+              {onglet === "taches" &&
+                tachesParPatient.get(patient.patient_id) && (
+                  <TachesDuPatient
+                    taches={tachesParPatient.get(patient.patient_id)}
+                    isMobile={isMobile}
+                  />
+                )}
             </div>
           </div>
         );
@@ -445,7 +595,7 @@ export const PatientsPage = ({
             ),
           },
         ];
-  }, [isMobile]);
+  }, [isMobile, onglet, tachesParPatient]);
   const toolbarLeft = useMemo(
     () => (
       <div
@@ -625,7 +775,12 @@ export const PatientsPage = ({
           />
         </div>
       )}
-      {error && <PreviewError message={error} onRetry={refetch} />}
+      {onglet === "tous" && error && (
+        <PreviewError message={error} onRetry={refetch} />
+      )}
+      {onglet === "taches" && erreurTaches && (
+        <PreviewError message={erreurTaches} onRetry={chargerTaches} />
+      )}
       <Tabs
         tabs={[
           {
@@ -634,9 +789,19 @@ export const PatientsPage = ({
             icon: Users,
             count: total,
           },
+          {
+            id: "taches",
+            label: "Tâches à faire",
+            icon: ClipboardList,
+            count: tachesPatients?.patients.length,
+          },
         ]}
-        activeId="tous"
-        onChange={() => setPage(1)}
+        activeId={onglet}
+        onChange={(id) => {
+          setOnglet(id);
+          setPage(1);
+          setPageTaches(1);
+        }}
         variant="folder"
         padded={!isMobile}
         isMobile={isMobile}
@@ -648,7 +813,7 @@ export const PatientsPage = ({
           overflow: "hidden",
         }}
       >
-        {condition ? (
+        {condition || (onglet === "taches" && chargementTaches) ? (
           <SkeletonTable
             rows={isMobile ? 5 : 8}
             columns={isMobile ? 2 : 5}
@@ -659,14 +824,14 @@ export const PatientsPage = ({
           />
         ) : (
           <DataTable
-            data={rows}
+            data={onglet === "taches" ? tachesPage : rows}
             columns={columns}
             rowKey={(patient) => patient.patient_id}
             bordered
             hover
             striped={false}
             dense={isMobile}
-            loading={loading}
+            loading={onglet === "taches" ? chargementTaches : loading}
             searchable={false}
             toolbarLeft={toolbarLeft}
             toolbarRight={toolbarRight}
@@ -674,13 +839,21 @@ export const PatientsPage = ({
             defaultSortColumnId="patient"
             defaultSortDirection="asc"
             paginated
-            page={page}
-            onPageChange={setPage}
+            page={onglet === "taches" ? pageTaches : page}
+            onPageChange={
+              onglet === "taches" ? setPageTaches : setPage
+            }
             pageSize={PATIENTS_PAGE_SIZE}
             pageSizeOptions={[10, 20, 50]}
-            totalRows={rows.length}
+            totalRows={
+              onglet === "taches" ? listeTaches.length : rows.length
+            }
             showFooter
-            emptyMessage="Aucun patient enregistré."
+            emptyMessage={
+              onglet === "taches"
+                ? "Aucune tâche en attente — tout est à jour."
+                : "Aucun patient enregistré."
+            }
             emptyFilterMessage="Aucun résultat."
             onRowClick={(patient) => ouvrirApercu(patient.patient_id)}
           />

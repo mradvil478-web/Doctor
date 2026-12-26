@@ -3,6 +3,7 @@ import { fail, jsonResponse, normaliser, ok } from "../core.js";
 import { db } from "../db.js";
 import { getStatsPatient, toPatientResume } from "../mappers.js";
 import { del, get, patch, post, put } from "../router.js";
+import { listerPatientsAvecTaches } from "../tachesPatients.js";
 
 function paginer(page, limit, total) {
   return {
@@ -83,6 +84,15 @@ post("/api/v1/patients", async (req) => {
   };
   db.patients.unshift(valeur);
   return ok(valeur);
+});
+
+get("/api/v1/patients/taches", () => {
+  const resultat = listerPatientsAvecTaches();
+  return jsonResponse({
+    success: true,
+    data: resultat,
+    meta: { total: resultat.patients.length },
+  });
 });
 
 get("/api/v1/patients/:id", (req) => {
