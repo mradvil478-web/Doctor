@@ -468,3 +468,58 @@ Un bug latent a dû être corrigé au passage : au montage, `AppShell` faisait `
 Vérifié en JSDOM : clic « Tâches » → URL `?onglet=taches`, « Chirurgies » → `?onglet=chirurgies`, retour sur « Tous » → `/patients` sans paramètre ; URL forcée + `popstate` → l'onglet suit ; paramètre invalide → « Tous » ; ouverture d'un dossier → `/patients/pat-001` (paramètre abandonné) puis retour arrière → `/patients?onglet=chirurgies` avec l'onglet restauré ; enfin, chargement direct de `/patients?onglet=taches` avec une session restaurée → arrivée directe sur « Tâches à faire » (9 lignes). Aucune erreur console.
 
 Build `index-C_kEIGKl.js`, `eslint` 0 erreur / 18 avertissements.
+
+---
+
+## 19. Onglet « Psychotropes » (patients sous traitement psychotrope)
+
+Quatrième onglet de la page Patients : **Psychotropes**, avec son compteur et son URL (`/patients?onglet=psychotropes`). Il répond à une contrainte réglementaire réelle — un psychotrope ne se renouvelle pas comme un antihypertenseur : support à souches, durée courte, pas de prolongation sans nouvel examen.
+
+### Les données existaient à moitié
+
+Une seule prescription psychotrope figurait dans le jeu de démonstration (Valproate, pat-001) et une seule ordonnance à souches (`ord-003`). Un onglet aurait affiché un patient.
+
+Quatre traitements ont donc été ajoutés dans `src/data/mock/ordonnances.js`, avec des molécules du référentiel (`medicament_id` réels) et leurs ordonnances imprimées correspondantes :
+
+| Patient | Traitement | Durée | Support | Échéance (après décalage) |
+|---|---|---|---|---|
+| Kamel Djebbar | Zolpidem 10mg | 14 jours | 1 souche (rose) | échue depuis 5 jours |
+| Amina Hadj Ali | Sertraline 50mg | 28 jours | 3 souches (blanc, orange, rose) | dans 2 jours |
+| Nadia Chergui | Clonazépam 2mg | 28 jours | 3 souches | dans 6 jours |
+| Houria Saadi | Bromazépam 6mg | 28 jours | 3 souches | dans 13 jours |
+| Mohamed Benali | Valproate de sodium 500mg | 28 jours | 3 souches | dans 17 jours |
+
+Chaque ligne conserve `contient_psychotrope: true`, `nombre_souches`, `couleurs_souches`, un QR de vérification et l'empreinte du PDF, comme les ordonnances existantes.
+
+### Calcul et écran
+
+`src/mock/psychotropesPatients.js` regroupe par patient les prescriptions psychotropes, avec dates décalées comme le reste des données :
+
+| Statut | Règle | Couleur |
+|---|---|---|
+| **Échue** | échéance dépassée | rouge |
+| **À renouveler** | échéance dans 7 jours ou moins | orange |
+| **En cours** | au-delà | vert |
+
+Route `GET /api/v1/patients/psychotropes` (déclarée avant `/patients/:id`), service `getPsychotropesPatients()`, puis colonnes dédiées :
+
+| Colonne | Contenu |
+|---|---|
+| **Patient** | ligne d'identité habituelle |
+| **Traitement** | molécule + dosage, posologie et durée en sous-titre, « +N autres » si plusieurs traitements psychotropes |
+| **Ordonnance** | numéro en police mono, date d'impression, pastille « 3 souches · blanc, orange, rose » |
+| **Statut** | pastille Échue / À renouveler / En cours + « échéance dans N jours » |
+
+Sur mobile : Patient / Traitement. L'infobulle d'une ligne rassemble tout ce qu'il faut au comptoir : « Sertraline 50mg — 1 gélule le matin · ordonnance N°000011 du 30/11/2026 (3 souches : blanc, orange, rose) · échéance dans 2 jours (28/12/2026) · pas de renouvellement sans nouvel examen ». L'interaction médicamenteuse signalée (Bromazépam) apparaît dans le détail.
+
+Particularités :
+
+- le tri par défaut de cet onglet est **l'échéance** (colonnes Échue → À renouveler → En cours), pas l'alphabet : l'onglet sert à agir ;
+- la recherche filtre aussi sur la molécule — « zolpidem » ne laisse qu'une ligne ;
+- effet de bord attendu et cohérent : les nouvelles prescriptions psychotropes ajoutent des renouvellements dans l'onglet « Tâches à faire », qui passe de 9 à 10 patients.
+
+### Vérifications
+
+JSDOM sur le bundle complet : onglets `Tous 12 / Tâches à faire 10 / Chirurgies 10 / Psychotropes 5`, URL `?onglet=psychotropes` (et ouverture directe sur ce lien après connexion), colonnes Patient / Traitement / Ordonnance / Statut, 5 lignes ordonnées Djebbar (échue) → Hadj Ali → Chergui → Saadi → Benali, les trois statuts rendus, supports à souches « 3 souches · blanc, orange, rose » et « 1 souche · rose », filtre « zolpidem » → 1 ligne, retour aux autres onglets sans régression, aucune erreur console.
+
+Build `index-CwdYnGBJ.js`, `eslint` 0 erreur / 18 avertissements.

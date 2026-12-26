@@ -75,6 +75,14 @@ export async function getChirurgiesPatients() {
   return apiFetch("/api/v1/patients/chirurgies");
 }
 
+/**
+ * Patients sous traitement psychotrope : molécules, durée, souches de
+ * l'ordonnance et échéance de prise en charge.
+ */
+export async function getPsychotropesPatients() {
+  return apiFetch("/api/v1/patients/psychotropes");
+}
+
 export async function getPatient(valeur) {
   return apiFetch(`/api/v1/patients/${valeur}`);
 }

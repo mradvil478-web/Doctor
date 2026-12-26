@@ -5,6 +5,7 @@ import {
   CircleCheck,
   ClipboardList,
   LoaderCircle,
+  Pill,
   Plus,
   Scissors,
   Search,
@@ -29,6 +30,7 @@ import { useIsMobile } from "../../hooks/useIsMobile.js";
 import {
   getChirurgiesPatients,
   getPatient,
+  getPsychotropesPatients,
   getTachesPatients,
   searchPatients,
 } from "../../services/patientsApi.js";
@@ -276,6 +278,49 @@ const ResumeTaches = ({ resume, isMobile, filtre, onFiltrer }) => {
   );
 };
 
+const COULEURS_PSY = {
+  en_cours: {
+    bg: "var(--color-success-bg)",
+    border: "var(--color-success-border)",
+    color: "var(--color-success-dark)",
+  },
+  a_renouveler: {
+    bg: "var(--color-warn-bg)",
+    border: "var(--color-warn-border)",
+    color: "var(--color-warn)",
+  },
+  echue: {
+    bg: "var(--color-danger-bg)",
+    border: "var(--color-danger-border)",
+    color: "var(--color-danger)",
+  },
+};
+
+const BadgePsy = ({ traitement }) => {
+  const couleur = COULEURS_PSY[traitement.statut] ?? COULEURS_PSY.en_cours;
+  return (
+    <span
+      title={traitement.detail}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "1px 8px",
+        borderRadius: "var(--radius-full)",
+        border: `1px solid ${couleur.border}`,
+        background: couleur.bg,
+        color: couleur.color,
+        fontSize: 11,
+        fontWeight: 700,
+        lineHeight: 1.6,
+        whiteSpace: "nowrap",
+        cursor: "default",
+      }}
+    >
+      {traitement.statut_label}
+    </span>
+  );
+};
+
 const COULEURS_CHIRURGIE = {
   planifiee: {
     bg: "var(--color-primary-light)",
@@ -332,7 +377,7 @@ const BadgeChirurgie = ({ intervention }) => {
   );
 };
 
-const ONGLETS_PATIENTS = ["tous", "taches", "chirurgies"];
+const ONGLETS_PATIENTS = ["tous", "taches", "chirurgies", "psychotropes"];
 
 /** Onglet encodé dans l'URL (`?onglet=taches`), « tous » par défaut. */
 function lireOngletDepuisUrl() {
@@ -365,6 +410,10 @@ export const PatientsPage = ({
   const [chargementChirurgies, setChargementChirurgies] = useState(false);
   const [erreurChirurgies, setErreurChirurgies] = useState(null);
   const [pageChirurgies, setPageChirurgies] = useState(1);
+  const [psychotropesPatients, setPsychotropesPatients] = useState(null);
+  const [chargementPsychotropes, setChargementPsychotropes] = useState(false);
+  const [erreurPsychotropes, setErreurPsychotropes] = useState(null);
+  const [pagePsychotropes, setPagePsychotropes] = useState(1);
   const [patientId, setPatientId] = useState(null);
   const [isOpen, setIsOpen] = useState(false);
   const [creationOuverte, setCreationOuverte] = useState(false);
@@ -402,6 +451,7 @@ export const PatientsPage = ({
     setPage(1);
     setPageTaches(1);
     setPageChirurgies(1);
+    setPagePsychotropes(1);
     setFiltreTache(null);
   }, []);
   const chargerTaches = useCallback(async () => {
@@ -471,6 +521,26 @@ export const PatientsPage = ({
       chargerChirurgies();
     }
   }, [chirurgiesPatients, chargementChirurgies, chargerChirurgies]);
+  const chargerPsychotropes = useCallback(async () => {
+    setChargementPsychotropes(true);
+    setErreurPsychotropes(null);
+    try {
+      const resultat = await getPsychotropesPatients();
+      setPsychotropesPatients(resultat);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Erreur de chargement";
+      setErreurPsychotropes(message);
+      toast.error("Psychotropes", message);
+    } finally {
+      setChargementPsychotropes(false);
+    }
+  }, [toast]);
+  useEffect(() => {
+    if (psychotropesPatients === null && !chargementPsychotropes) {
+      chargerPsychotropes();
+    }
+  }, [psychotropesPatients, chargementPsychotropes, chargerPsychotropes]);
   useEffect(() => {
     if (!editRequestPatientId) {
       return;
@@ -599,10 +669,46 @@ export const PatientsPage = ({
     const debut = (pageChirurgies - 1) * PATIENTS_PAGE_SIZE;
     return listeChirurgies.slice(debut, debut + PATIENTS_PAGE_SIZE);
   }, [listeChirurgies, pageChirurgies]);
+  const listePsychotropes = useMemo(() => {
+    const base = psychotropesPatients?.patients ?? [];
+    const terme = recherche2.trim().toLowerCase();
+    if (terme.length < 2) {
+      return base;
+    }
+    return base.filter((ligne) =>
+      `${ligne.nom} ${ligne.prenom} ${ligne.numero_dossier} ${ligne.traitements
+        .map((traitement) => traitement.moleculesTexte)
+        .join(" ")}`
+        .toLowerCase()
+        .includes(terme),
+    );
+  }, [psychotropesPatients, recherche2]);
+  const nbPagesPsychotropes = Math.max(
+    1,
+    Math.ceil(listePsychotropes.length / PATIENTS_PAGE_SIZE),
+  );
+  useEffect(() => {
+    if (pagePsychotropes > nbPagesPsychotropes) {
+      setPagePsychotropes(nbPagesPsychotropes);
+    }
+  }, [pagePsychotropes, nbPagesPsychotropes]);
+  const psychotropesPage = useMemo(() => {
+    const debut = (pagePsychotropes - 1) * PATIENTS_PAGE_SIZE;
+    return listePsychotropes.slice(debut, debut + PATIENTS_PAGE_SIZE);
+  }, [listePsychotropes, pagePsychotropes]);
   // Le tableau affiche une liste différente selon l'onglet actif, chacune avec
   // sa pagination, son chargement et son message vide.
   const vue =
-    onglet === "chirurgies"
+    onglet === "psychotropes"
+      ? {
+          data: psychotropesPage,
+          loading: chargementPsychotropes,
+          page: pagePsychotropes,
+          onPageChange: setPagePsychotropes,
+          totalRows: listePsychotropes.length,
+          emptyMessage: "Aucun patient sous traitement psychotrope.",
+        }
+      : onglet === "chirurgies"
       ? {
           data: chirurgiesPage,
           loading: chargementChirurgies,
@@ -984,6 +1090,188 @@ export const PatientsPage = ({
         );
       },
     };
+    const colonneTraitementPsy = {
+      id: "traitement-psy",
+      header: "Traitement",
+      minWidth: isMobile ? 190 : 260,
+      sortAccessor: (ligne) => ligne.traitement.moleculesTexte,
+      cell: (ligne) => {
+        const traitement = ligne.traitement;
+        const autres = ligne.traitements.filter(
+          (item) => item.prescription_id !== traitement.prescription_id,
+        );
+        return (
+          <div style={{ minWidth: 0 }}>
+            <div
+              title={traitement.detail}
+              style={{
+                fontSize: "var(--text-sm)",
+                fontWeight: 600,
+                color: "var(--color-text)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                cursor: "default",
+              }}
+            >
+              {traitement.moleculesTexte}
+            </div>
+            <div
+              title={traitement.detail}
+              style={{
+                fontSize: "var(--text-xs)",
+                color: "var(--color-text-muted)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {traitement.posologie}
+              {traitement.duree ? ` · ${traitement.duree}` : ""}
+            </div>
+            {autres.length > 0 && (
+              <span
+                title={autres
+                  .map((item) => item.detail)
+                  .join("\n")}
+                style={{
+                  display: "inline-block",
+                  marginTop: 3,
+                  padding: "0 6px",
+                  borderRadius: "var(--radius-full)",
+                  border: "1px solid var(--color-border)",
+                  background: "var(--color-surface)",
+                  color: "var(--color-text-muted)",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  lineHeight: 1.6,
+                  cursor: "default",
+                }}
+              >
+                +{autres.length} autre{autres.length > 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
+        );
+      },
+    };
+    const colonneOrdonnancePsy = {
+      id: "ordonnance-psy",
+      header: "Ordonnance",
+      minWidth: 150,
+      sortAccessor: (ligne) =>
+        ligne.traitement.ordonnance?.date_impression ?? "",
+      cell: (ligne) => {
+        const ordonnance = ligne.traitement.ordonnance;
+        if (!ordonnance) {
+          return (
+            <span
+              style={{
+                fontSize: "var(--text-sm)",
+                color: "var(--color-text-muted)",
+              }}
+            >
+              Non imprimée
+            </span>
+          );
+        }
+        const couleurs =
+          ordonnance.couleurs.length > 0
+            ? ` · ${ordonnance.couleurs.join(", ")}`
+            : "";
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <span
+              style={{
+                fontSize: "var(--text-sm)",
+                fontFamily: "var(--font-mono)",
+                color: "var(--color-text)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {ordonnance.numero}
+            </span>
+            <span
+              style={{
+                fontSize: "var(--text-xs)",
+                color: "var(--color-text-muted)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {formatDate(ordonnance.date_impression)}
+            </span>
+            <span
+              title={`Support à souches : ${ordonnance.souches} souche${ordonnance.souches > 1 ? "s" : ""}${couleurs}`}
+              style={{
+                display: "inline-block",
+                marginTop: 2,
+                padding: "0 6px",
+                borderRadius: "var(--radius-full)",
+                border: "1px solid var(--color-primary-mid)",
+                background: "var(--color-primary-light)",
+                color: "var(--color-primary-dark)",
+                fontSize: 11,
+                fontWeight: 700,
+                lineHeight: 1.6,
+                whiteSpace: "nowrap",
+                cursor: "default",
+              }}
+            >
+              {ordonnance.souches} souche{ordonnance.souches > 1 ? "s" : ""}
+              {couleurs}
+            </span>
+          </div>
+        );
+      },
+    };
+    const colonneStatutPsy = {
+      id: "statut-psy",
+      header: "Statut",
+      minWidth: 120,
+      sortAccessor: (ligne) => ligne.traitement.jours_restants ?? 0,
+      cell: (ligne) => (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "flex-start",
+            gap: 3,
+          }}
+        >
+          <BadgePsy traitement={ligne.traitement} />
+          <span
+            style={{
+              fontSize: 11,
+              color: "var(--color-text-muted)",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {ligne.traitement.echeance_texte}
+          </span>
+          {ligne.nb_traitements > 1 && (
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: "var(--color-text-muted)",
+              }}
+            >
+              {ligne.nb_traitements} traitements
+            </span>
+          )}
+        </div>
+      ),
+    };
+    if (onglet === "psychotropes") {
+      return isMobile
+        ? [objet, colonneTraitementPsy]
+        : [
+            objet,
+            colonneTraitementPsy,
+            colonneOrdonnancePsy,
+            colonneStatutPsy,
+          ];
+    }
     if (onglet === "chirurgies") {
       return isMobile
         ? [objet, colonneIntervention]
@@ -1232,6 +1520,12 @@ export const PatientsPage = ({
       {onglet === "chirurgies" && erreurChirurgies && (
         <PreviewError message={erreurChirurgies} onRetry={chargerChirurgies} />
       )}
+      {onglet === "psychotropes" && erreurPsychotropes && (
+        <PreviewError
+          message={erreurPsychotropes}
+          onRetry={chargerPsychotropes}
+        />
+      )}
       <Tabs
         tabs={[
           {
@@ -1251,6 +1545,12 @@ export const PatientsPage = ({
             label: "Chirurgies",
             icon: Scissors,
             count: chirurgiesPatients?.patients.length,
+          },
+          {
+            id: "psychotropes",
+            label: "Psychotropes",
+            icon: Pill,
+            count: psychotropesPatients?.patients.length,
           },
         ]}
         activeId={onglet}
@@ -1300,7 +1600,9 @@ export const PatientsPage = ({
             toolbarLeft={toolbarLeft}
             toolbarRight={toolbarRight}
             showExport={false}
-            defaultSortColumnId="patient"
+            defaultSortColumnId={
+              onglet === "psychotropes" ? "statut-psy" : "patient"
+            }
             defaultSortDirection="asc"
             paginated
             page={vue.page}

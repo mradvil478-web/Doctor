@@ -4,6 +4,7 @@ import { db } from "../db.js";
 import { getStatsPatient, toPatientResume } from "../mappers.js";
 import { del, get, patch, post, put } from "../router.js";
 import { listerPatientsChirurgies } from "../chirurgiesPatients.js";
+import { listerPatientsPsychotropes } from "../psychotropesPatients.js";
 import { listerPatientsAvecTaches } from "../tachesPatients.js";
 
 function paginer(page, limit, total) {
@@ -85,6 +86,15 @@ post("/api/v1/patients", async (req) => {
   };
   db.patients.unshift(valeur);
   return ok(valeur);
+});
+
+get("/api/v1/patients/psychotropes", () => {
+  const resultat = listerPatientsPsychotropes();
+  return jsonResponse({
+    success: true,
+    data: resultat,
+    meta: { total: resultat.patients.length },
+  });
 });
 
 get("/api/v1/patients/chirurgies", () => {
