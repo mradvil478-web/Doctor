@@ -1,88 +1,73 @@
-import { Shield, Stethoscope } from "lucide-react";
+import { CheckCircle2, Shield, Stethoscope } from "lucide-react";
 import { APP_SUBTITLE, APP_TITLE } from "./authConstants.js";
 
-export const LoginBrand = ({ serverVersion, isMobile }) => (
-  <div className="login-brand">
-    <div className="relative z-10 flex items-center gap-3.5">
-      <div
-        className="flex items-center justify-center text-white backdrop-blur-sm"
-        style={{
-          width: "52px",
-          height: "52px",
-          borderRadius: "var(--radius-xl)",
-          background: "var(--color-sidebar-highlight)",
-          border: "1px solid var(--color-sidebar-highlight)",
-        }}
-      >
-        <Stethoscope size={isMobile ? 22 : 26} aria-hidden="true" />
+const POINTS_FORTS = [
+  "Dossiers patients, antécédents et allergies centralisés",
+  "Ordonnances, certificats et courriers prêts à imprimer",
+  "Agenda, salle d'attente et caisse en temps réel",
+];
+
+const ETATS_SERVEUR = {
+  checking: { texte: "Vérification…", couleur: "var(--color-on-dark-45)" },
+  ok: { texte: "Serveur opérationnel", couleur: "#8FE0B8" },
+  degraded: { texte: "Mode dégradé", couleur: "#F2C879" },
+  unreachable: { texte: "Serveur injoignable", couleur: "#F09A8F" },
+};
+
+// Panneau de marque (desktop) / bandeau d'en-tête (mobile).
+// L'état du serveur et la mention de sécurité vivent ici — une seule fois —
+// pour ne pas répéter la même information dans le formulaire.
+export const LoginBrand = ({ serverStatus = "checking", serverVersion }) => {
+  const etat = ETATS_SERVEUR[serverStatus] ?? ETATS_SERVEUR.checking;
+  return (
+    <aside className="login-brand" aria-label="Présentation de Smart Clinic">
+      <div className="login-brand__lockup">
+        <span className="login-brand__mark" aria-hidden="true">
+          <Stethoscope size={22} />
+        </span>
+        <span>
+          <span className="login-brand__name">{APP_TITLE}</span>
+          <span className="login-brand__kicker">{APP_SUBTITLE}</span>
+        </span>
       </div>
-      <div>
-        <div
-          className="font-extrabold text-white tracking-tight"
-          style={{
-            fontSize: "20px",
-            fontFamily: "var(--font-heading)",
-          }}
-        >
-          {APP_TITLE}
-        </div>
-        <div
-          className="uppercase tracking-widest"
-          style={{
-            fontSize: "var(--text-xs)",
-            color: "var(--color-sidebar-text-faint)",
-          }}
-        >
-          {APP_SUBTITLE}
-        </div>
-      </div>
-    </div>
-    {!isMobile && (
-      <div className="relative z-10 text-center">
-        <h1
-          className="font-black leading-tight tracking-tight text-white mb-3.5"
-          style={{
-            fontSize: "32px",
-            fontFamily: "var(--font-heading)",
-          }}
-        >
-          Cabinet
+
+      <div className="login-brand__body">
+        <p className="login-brand__title">
+          Votre cabinet,
           <br />
-          <span className="bg-gradient-to-r from-[#5FCBD8] to-[#8FE0B8] bg-clip-text text-transparent">
-            pluridisciplinaire
-          </span>
-        </h1>
-        <p
-          className="leading-relaxed max-w-[260px] mx-auto"
-          style={{
-            fontSize: "var(--text-md)",
-            color: "var(--color-on-dark-60)",
-          }}
-        >
-          Gérez vos patients, consultations et équipe médicale en toute
-          sécurité.
+          <span className="login-brand__accent">sans friction.</span>
         </p>
+        <p className="login-brand__lead">
+          Patients, consultations, ordonnances et facturation réunis dans un
+          espace de travail pensé pour le soin.
+        </p>
+        <ul className="login-brand__list">
+          {POINTS_FORTS.map((point) => (
+            <li key={point} className="login-brand__item">
+              <CheckCircle2 size={13} aria-hidden="true" />
+              <span>{point}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-    )}
-    <div
-      className="relative z-10 flex items-center gap-2 max-w-full overflow-hidden"
-      style={{
-        background: "var(--color-on-dark-10)",
-        border: "1px solid var(--color-sidebar-highlight)",
-        borderRadius: "var(--radius-full)",
-        padding: "8px 14px",
-        color: "var(--color-sidebar-icon)",
-      }}
-    >
-      <Shield size={12} className="flex-shrink-0" aria-hidden="true" />
-      <span
-        className="font-semibold truncate"
-        style={{
-          fontSize: "var(--text-xs)",
-        }}
-      >
-        AES-256 · RGPD{serverVersion ? ` · v${serverVersion}` : ""}
-      </span>
-    </div>
-  </div>
-);
+
+      <div className="login-brand__foot">
+        <span className="login-brand__pill">
+          <Shield size={12} aria-hidden="true" />
+          AES-256 · RGPD
+        </span>
+        <span
+          className="login-brand__status"
+          title={serverVersion ? `Version ${serverVersion}` : undefined}
+        >
+          <span
+            className="login-brand__dot"
+            style={{ background: etat.couleur }}
+            aria-hidden="true"
+          />
+          <span role="status">{etat.texte}</span>
+        </span>
+      </div>
+    </aside>
+  );
+};

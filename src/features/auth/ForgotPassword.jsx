@@ -1,49 +1,18 @@
-import { ChevronLeft, Lock, Shield } from "lucide-react";
+import { ChevronLeft, KeyRound, Shield } from "lucide-react";
 
 export const ForgotPassword = ({ onBack, isMobile }) => (
   <div>
-    <button
-      type="button"
-      onClick={onBack}
-      className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer font-semibold mb-7 p-0 font-[inherit] transition-colors"
-      style={{
-        fontSize: "var(--text-base)",
-        color: "var(--color-text-secondary)",
-      }}
-    >
+    <button type="button" onClick={onBack} className="login-back">
       <ChevronLeft size={15} aria-hidden="true" />
-      Retour
+      Retour à la connexion
     </button>
-    <div
-      className="flex items-center justify-center mb-5"
-      style={{
-        width: "52px",
-        height: "52px",
-        borderRadius: "var(--radius-xl)",
-        background: "var(--color-primary-light)",
-        color: "var(--color-primary)",
-      }}
-    >
-      <Lock size={24} aria-hidden="true" />
-    </div>
-    <h1
-      className="font-extrabold mb-1.5"
-      style={{
-        fontSize: "22px",
-        color: "var(--color-text)",
-        fontFamily: "var(--font-heading)",
-      }}
-    >
-      Mot de passe oublié ?
-    </h1>
-    <p
-      className="mb-6 leading-relaxed"
-      style={{
-        fontSize: "var(--text-md)",
-        color: "var(--color-text-muted)",
-      }}
-    >
-      Cette application fonctionne en réseau local.
+    <p className="login-eyebrow">
+      <KeyRound size={12} aria-hidden="true" />
+      Assistance
+    </p>
+    <h1 className="login-title">Mot de passe oublié ?</h1>
+    <p className="login-sub">
+      La réinitialisation passe par l'administrateur du cabinet.
     </p>
     <div
       style={{
@@ -51,6 +20,7 @@ export const ForgotPassword = ({ onBack, isMobile }) => (
         borderRadius: "var(--radius-lg)",
         background: "var(--color-primary-light)",
         border: "1px solid var(--color-primary-xl)",
+        marginTop: "var(--spacing-5)",
         marginBottom: "var(--spacing-4)",
       }}
     >
@@ -154,7 +124,7 @@ export const ForgotPassword = ({ onBack, isMobile }) => (
       className="mt-5 text-center"
       style={{
         fontSize: "var(--text-xs)",
-        color: "var(--color-text-faint)",
+        color: "var(--color-text-secondary)",
       }}
     >
       <Shield

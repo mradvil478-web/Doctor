@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { DemoAccounts } from "./DemoAccounts.jsx";
 import { ForgotPassword } from "./ForgotPassword.jsx";
 import { LoginBrand } from "./LoginBrand.jsx";
@@ -17,24 +17,22 @@ import {
 import { ApiError } from "../../services/apiClient.js";
 
 export const LoginPage = ({ onLogin }) => {
-  const loginIsMobile = useLoginIsMobile();
-  // Sous 768px (mobile uniquement), la page passe en colonne :
-  // marque → formulaire → liste des comptes (voir .login-demo dans index.css).
-  // À partir de 768px (tablette incluse), c'est la vue desktop en
-  // 3 colonnes qui s'applique (voir le media query tablette dans index.css).
-  const isStackedLayout = useLoginIsMobile(768);
-  const [activeEmail, setActiveEmail] = useState("");
+  const isMobile = useLoginIsMobile(768);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(true);
   const [connexionEnCours, setConnexionEnCours] = useState(false);
   const [message, setMessage] = useState("");
+  const [erreursChamps, setErreursChamps] = useState({});
   const [shake, setShake] = useState(false);
   const [motDePasseOublie, setMotDePasseOublie] = useState(false);
+  const [focusPassword, setFocusPassword] = useState(0);
   const [serverStatus, setServerStatus] = useState("checking");
   const [serverVersion, setServerVersion] = useState();
   const [serverDbOk, setServerDbOk] = useState();
-  const statusRef = useRef("checking");
+  const [serverTick, setServerTick] = useState(0);
+
   useEffect(() => {
     let actif = true;
     let timer = null;
@@ -42,15 +40,12 @@ export const LoginPage = ({ onLogin }) => {
     const verifierServeur = async () => {
       const numeroVerification = ++compteur;
       const resultat = await checkServerHealth();
-      if (!(!actif || numeroVerification !== compteur)) {
+      if (actif && numeroVerification === compteur) {
         setServerStatus(resultat.status);
         setServerVersion(resultat.version);
         setServerDbOk(resultat.dbOk);
-        statusRef.current = resultat.status;
         timer = setTimeout(
-          () => {
-            verifierServeur();
-          },
+          verifierServeur,
           resultat.status === "unreachable"
             ? HEALTH_POLL_MAX_MS
             : HEALTH_POLL_MS,
@@ -64,54 +59,74 @@ export const LoginPage = ({ onLogin }) => {
         clearTimeout(timer);
       }
     };
+  }, [serverTick]);
+
+  // Relance immédiate de la vérification (bouton « Réessayer » du bandeau),
+  // pour ne pas laisser l'utilisateur attendre le prochain cycle de polling.
+  const reessayerServeur = useCallback(() => {
+    setServerStatus("checking");
+    setServerTick((valeur) => valeur + 1);
   }, []);
+
   const secouer = useCallback(() => {
     setShake(true);
     setTimeout(() => setShake(false), ANIMATION_MS.SHAKE);
   }, []);
-  const handleSelect = useCallback((valeur) => {
-    setActiveEmail(valeur.email);
+
+  const handleSelect = useCallback((compte) => {
+    setEmail(compte.email);
     setPassword(DEMO_PASSWORD);
     setMessage("");
+    setErreursChamps({});
     setShowPw(false);
-    // En disposition empilée (< 768px), la liste des comptes est sous le
-    // formulaire : ramener le formulaire rempli à l'écran pour se connecter
-    // directement, sans avoir à faire défiler manuellement.
+    // Sur mobile, les comptes sont sous le formulaire : on remonte jusqu'à
+    // celui-ci pour que l'utilisateur puisse valider sans chercher.
     if (window.matchMedia("(max-width: 767px)").matches) {
       const mouvementReduit = window.matchMedia(
         "(prefers-reduced-motion: reduce)",
       ).matches;
       requestAnimationFrame(() => {
-        document.querySelector(".login-form-panel")?.scrollIntoView({
+        document.querySelector(".login-form")?.scrollIntoView({
           behavior: mouvementReduit ? "auto" : "smooth",
-          block: "start",
+          block: "center",
         });
       });
     }
+    setFocusPassword((valeur) => valeur + 1);
   }, []);
+
   const handleSubmit = useCallback(
     async (event) => {
       event.preventDefault();
       setMessage("");
-      const activeEmail2 = activeEmail.trim();
-      if (!activeEmail2) {
-        setMessage("Veuillez saisir votre email.");
-        secouer();
-        return;
+
+      const emailSaisi = email.trim();
+      const erreurs = {};
+      if (!emailSaisi) {
+        erreurs.email = "Saisissez votre email professionnel.";
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailSaisi)) {
+        erreurs.email = "Cette adresse email semble incomplète.";
       }
       if (!password) {
-        setMessage("Veuillez saisir votre mot de passe.");
+        erreurs.password = "Saisissez votre mot de passe.";
+      }
+      setErreursChamps(erreurs);
+      if (Object.keys(erreurs).length > 0) {
         secouer();
         return;
       }
+
       if (serverStatus === "unreachable") {
-        setMessage("Le serveur est inaccessible. Réessayez dans un moment.");
+        setMessage(
+          "Le serveur du cabinet ne répond pas. Vérifiez la connexion puis réessayez.",
+        );
         secouer();
         return;
       }
+
       setConnexionEnCours(true);
       try {
-        await onLogin(activeEmail2, password, remember, getUserAgent());
+        await onLogin(emailSaisi, password, remember, getUserAgent());
       } catch (error) {
         if (error instanceof ApiError) {
           switch (error.code) {
@@ -120,7 +135,7 @@ export const LoginPage = ({ onLogin }) => {
               break;
             case "LOGIN_RATE_LIMIT":
               setMessage(
-                "Trop de tentatives. Veuillez patienter avant de réessayer.",
+                "Trop de tentatives. Patientez quelques instants avant de réessayer.",
               );
               break;
             case "UNAUTHORIZED":
@@ -131,90 +146,88 @@ export const LoginPage = ({ onLogin }) => {
               break;
             case "PARSE_ERROR":
               setMessage("Le serveur ne répond pas correctement. Réessayez.");
-              setServerStatus("unreachable");
+              reessayerServeur();
               break;
             default:
               setMessage(
                 error.status === 429
-                  ? "Trop de tentatives. Veuillez patienter."
+                  ? "Trop de tentatives. Patientez quelques instants."
                   : error.message || "Erreur de connexion.",
               );
           }
         } else {
           setMessage(
-            "Impossible de contacter le serveur. Vérifiez votre connexion.",
+            "Impossible de joindre le serveur. Vérifiez votre connexion.",
           );
-          setServerStatus("unreachable");
+          reessayerServeur();
         }
         secouer();
       } finally {
         setConnexionEnCours(false);
       }
     },
-    [activeEmail, password, remember, onLogin, secouer, serverStatus],
+    [email, password, remember, onLogin, secouer, serverStatus, reessayerServeur],
   );
+
   const handleForgot = useCallback(() => {
     setMotDePasseOublie(true);
   }, []);
   const handleBack = useCallback(() => {
     setMotDePasseOublie(false);
   }, []);
+
   return (
-    <div
-      className="login-shell"
-      style={{
-        flexDirection: isStackedLayout ? "column" : undefined,
-        overflowY: isStackedLayout ? "auto" : undefined,
-        height: isStackedLayout ? "auto" : undefined,
-        minHeight: isStackedLayout ? "100vh" : undefined,
-        overflowX: "hidden",
-      }}
-    >
-      <LoginBrand serverVersion={serverVersion} isMobile={isStackedLayout} />
-      {/* Toujours affichée : en colonne empilée, index.css la place sous le
-          formulaire (order: 3) au lieu de la masquer. */}
-      <DemoAccounts activeEmail={activeEmail} onSelect={handleSelect} />
-      <div
-        className="login-form-panel"
-        style={{
-          flex: loginIsMobile ? "1 0 auto" : undefined,
-          paddingBottom: loginIsMobile
-            ? "calc(var(--spacing-6) + env(safe-area-inset-bottom, 0px))"
-            : undefined,
-          overflowY: "auto",
-        }}
-      >
-        <div
-          className="w-full"
-          style={{
-            maxWidth: loginIsMobile ? "100%" : "360px",
-          }}
-        >
+    <div className="login-shell">
+      <LoginBrand serverStatus={serverStatus} serverVersion={serverVersion} />
+      <main className="login-main">
+        <div className="login-main__inner">
           {motDePasseOublie ? (
-            <ForgotPassword onBack={handleBack} isMobile={isStackedLayout} />
+            <ForgotPassword onBack={handleBack} isMobile={isMobile} />
           ) : (
-            <LoginForm
-              email={activeEmail}
-              setEmail={setActiveEmail}
-              password={password}
-              setPassword={setPassword}
-              remember={remember}
-              setRemember={setRemember}
-              loading={connexionEnCours}
-              error={message}
-              shake={shake}
-              showPw={showPw}
-              setShowPw={setShowPw}
-              onSubmit={handleSubmit}
-              onForgot={handleForgot}
-              serverStatus={serverStatus}
-              serverVersion={serverVersion}
-              serverDbOk={serverDbOk}
-              isMobile={isStackedLayout}
-            />
+            <>
+              <LoginForm
+                email={email}
+                setEmail={(valeur) => {
+                  setEmail(valeur);
+                  setErreursChamps((erreurs) =>
+                    erreurs.email ? { ...erreurs, email: undefined } : erreurs,
+                  );
+                }}
+                password={password}
+                setPassword={(valeur) => {
+                  setPassword(valeur);
+                  setErreursChamps((erreurs) =>
+                    erreurs.password
+                      ? { ...erreurs, password: undefined }
+                      : erreurs,
+                  );
+                }}
+                remember={remember}
+                setRemember={setRemember}
+                loading={connexionEnCours}
+                error={message}
+                fieldErrors={erreursChamps}
+                shake={shake}
+                showPw={showPw}
+                setShowPw={setShowPw}
+                onSubmit={handleSubmit}
+                onForgot={handleForgot}
+                serverStatus={serverStatus}
+                serverVersion={serverVersion}
+                serverDbOk={serverDbOk}
+                onRetryServer={reessayerServeur}
+                isMobile={isMobile}
+                focusPasswordSignal={focusPassword}
+              />
+              <DemoAccounts activeEmail={email} onSelect={handleSelect} />
+            </>
           )}
+          <p className="login-foot">
+            Environnement de démonstration — données simulées dans votre
+            navigateur.
+          </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 };
