@@ -6,9 +6,124 @@
     <meta name="theme-color" content="#06838f" />
     <link rel="icon" type="image/png" href="/assets/logo-cabinet.png" />
     <title>Smart Clinic — Plateforme médicale</title>
+    <style>
+      /* Écran de démarrage : visible même si le bundle JS ne s'exécute pas.
+         Il sert aussi de diagnostic (page réellement servie ? JS bloqué ?). */
+      [data-boot] {
+        min-height: 100vh;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding: 24px;
+        background: #f6fafb;
+        color: #0d2b33;
+        font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+        text-align: center;
+      }
+      [data-boot-mark] {
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: linear-gradient(140deg, #0aa3ae, #057a86);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 20px;
+        letter-spacing: 0.5px;
+      }
+      [data-boot] h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 650;
+      }
+      [data-boot-status] {
+        margin: 0;
+        max-width: 46ch;
+        color: #3f5c66;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      [data-boot-status][data-error="1"] {
+        color: #8a2016;
+        font-weight: 500;
+      }
+      [data-boot-bar] {
+        width: 160px;
+        height: 3px;
+        border-radius: 999px;
+        background: #d8e6ea;
+        overflow: hidden;
+      }
+      [data-boot-bar]::after {
+        content: "";
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: inherit;
+        background: #06838f;
+        animation: boot-slide 1.1s ease-in-out infinite;
+      }
+      [data-boot-status][data-error="1"] + [data-boot-bar] { display: none; }
+      @keyframes boot-slide {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(350%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        [data-boot-bar]::after { animation: none; width: 100%; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div data-boot="1">
+        <div data-boot-mark aria-hidden="true">SC</div>
+        <h1>Smart Clinic</h1>
+        <p data-boot-status role="status">
+          Chargement de l’application…
+        </p>
+        <div data-boot-bar aria-hidden="true"></div>
+      </div>
+    </div>
+    <noscript>
+      <p style="font-family: Inter, system-ui, sans-serif; padding: 24px; color: #0d2b33">
+        JavaScript est désactivé : autorisez-le pour utiliser Smart Clinic.
+      </p>
+    </noscript>
+    <script>
+      // Filet de sécurité : si React ne prend jamais la main, l'écran de
+      // démarrage affiche la cause au lieu de rester muet (page blanche).
+      (function () {
+        function statut() {
+          var zone = document.querySelector("[data-boot-status]");
+          return zone && document.querySelector("[data-boot]") ? zone : null;
+        }
+        function signaler(raison) {
+          var zone = statut();
+          if (!zone || zone.getAttribute("data-error") === "1") return;
+          zone.setAttribute("data-error", "1");
+          zone.textContent =
+            "Le script de l’application n’a pas démarré" +
+            (raison ? " (" + String(raison).slice(0, 140) + ")" : " (délai dépassé)") +
+            ". Rechargez cette page ; si l’écran reste identique, ouvrez la console du navigateur (F12) : l’erreur exacte y figure.";
+        }
+        window.addEventListener("error", function (e) {
+          signaler(e && e.message);
+        });
+        window.addEventListener("unhandledrejection", function (e) {
+          var r = e && e.reason;
+          signaler(r && (r.message || r));
+        });
+        setTimeout(function () {
+          if (document.querySelector("[data-boot]")) {
+            signaler("délai de 10 s dépassé");
+          }
+        }, 10000);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
