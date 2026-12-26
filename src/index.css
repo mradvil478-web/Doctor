@@ -2806,3 +2806,30 @@ textarea.field-control {
     font-size: 16px;
   }
 }
+
+/* Boutons d'ajout du dossier clinique (onglet Antécédents) */
+.dossier-action-ajout {
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease,
+    border-color 120ms ease,
+    transform 120ms ease;
+}
+
+.dossier-action-ajout:hover {
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-sm);
+}
+
+.dossier-action-ajout:active {
+  transform: translateY(1px);
+}
+
+.dossier-action-lien {
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.dossier-action-lien:hover {
+  background: var(--color-white);
+  border-color: var(--color-success-dark);
+}

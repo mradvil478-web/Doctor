@@ -561,6 +561,8 @@ export const DossierPatientPage = ({
   initialOnglet,
   canVoirAntecedents = true,
   canVoirAllergies = true,
+  canGererAntecedents = false,
+  canGererAllergies = false,
 }) => {
   const toast = useToast();
   const [isMobile, setIsMobile] = useState(false);
@@ -1406,6 +1408,10 @@ export const DossierPatientPage = ({
               canVoirAllergies={canVoirAllergies}
               isMobile={isMobile}
               patientId={patientId}
+              nomPatient={patientNom}
+              canGererAntecedents={canGererAntecedents}
+              canGererAllergies={canGererAllergies}
+              onCree={chargerAntecedents}
             />
           )}
           {!chargement && dossier2 && activeId === "historique" && (

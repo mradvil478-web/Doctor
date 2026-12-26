@@ -37,6 +37,14 @@ export function renderPage(
             personne.permissions.has("*") ||
             personne.permissions.has("allergies.voir")
           }
+          canGererAntecedents={
+            personne.permissions.has("*") ||
+            personne.permissions.has("antecedents.gerer")
+          }
+          canGererAllergies={
+            personne.permissions.has("*") ||
+            personne.permissions.has("allergies.gerer")
+          }
           onNouvelleConsultation={NouvelleConsultation}
           initialOnglet={valeur.ouvrirFacturation ? "facturation" : undefined}
         />

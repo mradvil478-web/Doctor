@@ -603,3 +603,36 @@ JSDOM, bureau (1440 px) et mobile (390 px) :
 - filtre Vaccinations : seule la section Vaccinations reste affichée, `aria-pressed` basculé ;
 - changement de patient : filtre réinitialisé ;
 - aucune erreur console ; `eslint` 0 erreur.
+
+## 22. Boutons « Ajouter une allergie » / « Ajouter un antécédent »
+
+Deux actions de saisie dans l'onglet Antécédents, à parité de forme — l'allergie est seulement signalée par son liseré rouge, car c'est elle qui porte le risque iatrogène.
+
+### Conception des boutons
+
+- **Même gabarit** : hauteur `--btn-h-lg`, fond blanc, liseré 1,5 px, icône dans une puce teintée, libellé en gras. Un seul niveau de proéminence : aucune des deux actions n'écrase l'autre.
+- **Allergie** : liseré `--color-danger-border`, texte et icône `--color-danger`, `ShieldAlert`. **Antécédent** : liseré neutre, puce `--color-primary-light`, `Plus`.
+- Alignement à droite sur bureau, pleine largeur (une par ligne) sur mobile ; survol et `:active` discrets (`.dossier-action-ajout`), anneau de focus global conservé.
+- **Visibilité par permission** : `canVoir*` **et** `canGerer*` (`antecedents.gerer`, `allergies.gerer`, ou `*`) — un profil en lecture seule ne voit aucun bouton ; l'assistant, qui n'a que l'accès restreint, ne voit rien.
+- **Contextualisation** : les deux boutons sont aussi proposés dans l'état « Dossier clinique vide », et la note verte « Aucune allergie connue à ce jour. » porte un lien direct « Documenter une allergie » — c'est exactement là que le clinicien veut cliquer.
+
+### Formulaires
+
+- **Allergie** (`AllergieFormModal`) : substance (DCI) ou à défaut classe thérapeutique (au moins l'un des deux), type de réaction (cutanée, respiratoire, digestive, systémique, anaphylaxie), sévérité, certitude (confirmée, probable, suspectée), statut (active / inactive), date de découverte bornée au jour, commentaire. Dès que la sévérité est sévère ou anaphylaxie et le statut actif, un encart rouge annonce l'alerte de prescription ; le message de succès la rappelle.
+- **Antécédent** (`AntecedentFormModal`) : type (8 modalités, l'allergie en est exclue par l'API), intitulé (2 caractères minimum), description, gravité, statut, début, et fin **obligatoire** dès que le statut est « résolu » (le handler refuse une période incohérente). Un renvoi explicite propose le formulaire d'allergie pour une allergie médicamenteuse.
+- Validation côté client (messages sous les champs, `aria-invalid` / `aria-describedby`), erreurs serveur remontées dans un toast — dont le 409 « Allergie active déjà documentée pour « Amoxicilline » (all-001). Modifiez l'entrée existante. ».
+- Après enregistrement : toast, fermeture, rechargement du dossier via `onCree` → la liste, les filtres, le bandeau d'alerte et les pastilles de la colonne latérale se mettent à jour ensemble.
+
+### Vérifications
+
+JSDOM, bureau et mobile (390 px), profil médecin :
+
+- boutons présents sur un dossier documenté, absents sur le profil assistant (« Accès restreint ») ;
+- validation à vide : « Indiquez la substance (DCI) ou, à défaut, la classe thérapeutique. » ;
+- création « Clarithromycine » sévère : encart d'alerte affiché à la sélection, toast « Allergie enregistrée — Clarithromycine — Sévère · alerte active à la prescription », carte ajoutée, bandeau passé au pluriel, filtres « Tout 3 / Allergies 2 / Antécédents médicaux 1 » ;
+- doublon « Amoxicilline » : 409 affiché tel quel, aucune écriture ;
+- création « Rachialgie chronique » gravité élevée : toast « Antécédent enregistré », section Antécédents médicaux mise à jour ;
+- dossier vide (Ferhat) : « Dossier clinique vide » + les deux boutons, création depuis cet état, la vue bascule sur les sections ;
+- mobile : boutons pleine largeur (`flex: 1 1 100%`), modale complète et lisible ; aucune erreur console, `eslint` 0 erreur.
+
+Fichiers : `AllergieFormModal.jsx`, `AntecedentFormModal.jsx`, `formFieldStyles.js`, `services/antecedentsApi.js` (`creerAllergie`, `creerAntecedent`).

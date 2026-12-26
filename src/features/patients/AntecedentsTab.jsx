@@ -7,6 +7,7 @@ import {
   Coffee,
   FlaskConical,
   Info,
+  Plus,
   Scissors,
   ShieldAlert,
   Stethoscope,
@@ -14,6 +15,8 @@ import {
   Users,
 } from "lucide-react";
 import { EmptyState } from "../../components/ui/EmptyState.jsx";
+import { AllergieFormModal } from "./AllergieFormModal.jsx";
+import { AntecedentFormModal } from "./AntecedentFormModal.jsx";
 import { SEVERITES_ALLERGIE } from "../../utils/severitesAllergie.js";
 import { formatDate } from "../../utils/patientDisplay.js";
 
@@ -107,6 +110,104 @@ const carteBase = {
   borderRadius: "var(--radius-md)",
   background: "var(--color-white)",
   padding: "var(--spacing-3)",
+};
+
+const puceIcone = (fond, couleur) => ({
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 22,
+  height: 22,
+  borderRadius: "var(--radius-md)",
+  background: fond,
+  color: couleur,
+  flexShrink: 0,
+});
+
+const styleBoutonAjout = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "var(--spacing-2)",
+  minHeight: "var(--btn-h-lg)",
+  padding: "0 var(--spacing-3)",
+  borderRadius: "var(--radius-md)",
+  background: "var(--color-white)",
+  fontFamily: "inherit",
+  fontSize: "var(--text-base)",
+  fontWeight: 700,
+  letterSpacing: "var(--tracking-tight)",
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+};
+
+/**
+ * Actions de saisie du dossier. Un seul niveau de proéminence : deux boutons
+ * de même forme, l'allergie étant signalée par son liseré rouge — c'est elle
+ * qui porte le risque iatrogène, pas l'antécédent.
+ */
+const BoutonsAjout = ({
+  canAjouterAllergie,
+  canAjouterAntecedent,
+  onAllergie,
+  onAntecedent,
+  isMobile = false,
+  align = "flex-end",
+}) => {
+  if (!canAjouterAllergie && !canAjouterAntecedent) {
+    return null;
+  }
+  const largeur = isMobile ? "1 1 100%" : "0 0 auto";
+  return (
+    <div
+      role="group"
+      aria-label="Ajouter au dossier clinique"
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        gap: "var(--spacing-2)",
+        justifyContent: isMobile ? "stretch" : align,
+      }}
+    >
+      {canAjouterAllergie && (
+        <button
+          type="button"
+          onClick={onAllergie}
+          className="dossier-action-ajout"
+          style={{
+            ...styleBoutonAjout,
+            flex: largeur,
+            justifyContent: isMobile ? "center" : "flex-start",
+            border: "1.5px solid var(--color-danger-border)",
+            color: "var(--color-danger)",
+          }}
+        >
+          <span aria-hidden="true" style={puceIcone("var(--color-danger-bg)", "var(--color-danger)")}>
+            <ShieldAlert size={14} />
+          </span>
+          Ajouter une allergie
+        </button>
+      )}
+      {canAjouterAntecedent && (
+        <button
+          type="button"
+          onClick={onAntecedent}
+          className="dossier-action-ajout"
+          style={{
+            ...styleBoutonAjout,
+            flex: largeur,
+            justifyContent: isMobile ? "center" : "flex-start",
+            border: "1.5px solid var(--color-border)",
+            color: "var(--color-text)",
+          }}
+        >
+          <span aria-hidden="true" style={puceIcone("var(--color-primary-light)", "var(--color-primary)")}>
+            <Plus size={14} />
+          </span>
+          Ajouter un antécédent
+        </button>
+      )}
+    </div>
+  );
 };
 
 const BadgeGravite = ({ gravite, label }) => {
@@ -394,8 +495,13 @@ export const AntecedentsTab = ({
   canVoirAllergies = true,
   isMobile = false,
   patientId = null,
+  nomPatient = "",
+  canGererAntecedents = false,
+  canGererAllergies = false,
+  onCree,
 }) => {
   const [filtre, setFiltre] = useState(null);
+  const [modale, setModale] = useState(null);
 
   // Le filtre appartient au dossier affiché : il ne doit pas survivre au
   // passage à un autre patient.
@@ -455,6 +561,43 @@ export const AntecedentsTab = ({
 
   const total = allergies.length + antecedents.length;
   const rienAVoir = !canVoirAntecedents && !canVoirAllergies;
+  const peutAjouterAllergie = canVoirAllergies && canGererAllergies;
+  const peutAjouterAntecedent = canVoirAntecedents && canGererAntecedents;
+
+  const actionsAjout = (align) => (
+    <BoutonsAjout
+      canAjouterAllergie={peutAjouterAllergie}
+      canAjouterAntecedent={peutAjouterAntecedent}
+      onAllergie={() => setModale("allergie")}
+      onAntecedent={() => setModale("antecedent")}
+      isMobile={isMobile}
+      align={align}
+    />
+  );
+
+  const modales = (
+    <>
+      <AllergieFormModal
+        isOpen={modale === "allergie"}
+        onClose={() => setModale(null)}
+        onSaved={onCree}
+        isMobile={isMobile}
+        patientId={patientId}
+        nomPatient={nomPatient}
+      />
+      <AntecedentFormModal
+        isOpen={modale === "antecedent"}
+        onClose={() => setModale(null)}
+        onSaved={onCree}
+        isMobile={isMobile}
+        patientId={patientId}
+        nomPatient={nomPatient}
+        onBasculerVersAllergie={
+          peutAjouterAllergie ? () => setModale("allergie") : undefined
+        }
+      />
+    </>
+  );
 
   if (rienAVoir) {
     return (
@@ -482,12 +625,24 @@ export const AntecedentsTab = ({
 
   if (total === 0) {
     return (
-      <EmptyState
-        icon={<Stethoscope size={24} />}
-        title="Dossier clinique vide"
-        body="Aucun antécédent ni allergie n'est enregistré pour ce patient. Ils seront ajoutés lors de la prochaine consultation."
-        size="sm"
-      />
+      <>
+        <EmptyState
+          icon={<Stethoscope size={24} />}
+          title="Dossier clinique vide"
+          body="Aucun antécédent ni allergie n'est enregistré pour ce patient. Déclarez ici la première allergie ou le premier antécédent."
+          size="sm"
+        />
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            paddingBottom: "var(--spacing-3)",
+          }}
+        >
+          {actionsAjout("center")}
+        </div>
+        {modales}
+      </>
     );
   }
 
@@ -556,6 +711,8 @@ export const AntecedentsTab = ({
           </div>
         </div>
       )}
+
+      {actionsAjout()}
 
       {categories.length > 1 && (
         <div
@@ -678,7 +835,31 @@ export const AntecedentsTab = ({
               }}
             >
               <CircleCheck size={15} />
-              Aucune allergie connue à ce jour.
+              <span style={{ flex: "1 1 auto" }}>
+                Aucune allergie connue à ce jour.
+              </span>
+              {peutAjouterAllergie && (
+                <button
+                  type="button"
+                  onClick={() => setModale("allergie")}
+                  className="dossier-action-lien"
+                  style={{
+                    border: "1px solid var(--color-success-border)",
+                    background: "var(--color-white)",
+                    borderRadius: "var(--radius-md)",
+                    minHeight: 30,
+                    padding: "0 var(--spacing-2)",
+                    fontFamily: "inherit",
+                    fontSize: "var(--text-xs)",
+                    fontWeight: 700,
+                    color: "var(--color-success-dark)",
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Documenter une allergie
+                </button>
+              )}
             </div>
           </section>
         )}
@@ -721,6 +902,8 @@ export const AntecedentsTab = ({
           Les antécédents médicaux ne sont pas accessibles avec votre profil.
         </p>
       )}
+
+      {modales}
     </div>
   );
 };

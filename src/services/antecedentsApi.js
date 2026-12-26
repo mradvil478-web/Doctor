@@ -12,6 +12,20 @@ export async function getAllergiesPatient(patientId, options) {
   return Array.isArray(reponse) ? reponse : [];
 }
 
+export async function creerAntecedent(patientId, donnees) {
+  return apiFetch("/api/v1/antecedents", {
+    method: "POST",
+    body: JSON.stringify({ patient_id: patientId, ...donnees }),
+  });
+}
+
+export async function creerAllergie(patientId, donnees) {
+  return apiFetch("/api/v1/antecedents/allergies", {
+    method: "POST",
+    body: JSON.stringify({ patient_id: patientId, ...donnees }),
+  });
+}
+
 export async function verifierAllergieMedicament(valeur, medicamentId) {
   return apiFetch(
     `/api/v1/antecedents/allergies/verifier/${valeur}/${medicamentId}`,
