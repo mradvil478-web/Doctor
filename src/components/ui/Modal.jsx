@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Skeleton } from "./Skeleton.jsx";
@@ -67,6 +67,70 @@ function useEscapeKey(valeur, onEscape) {
   }, [valeur, onEscape]);
 }
 
+const FOCUSABLES =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Piège de focus : le focus entre dans le dialogue à l'ouverture, tourne en
+ * boucle sur ses contrôles, et revient au déclencheur à la fermeture.
+ * Sans cela, `Tab` repartait dans la page derrière la modale (WCAG 2.4.3).
+ */
+function useFocusTrap(actif, panneauRef) {
+  useEffect(() => {
+    if (!actif) {
+      return;
+    }
+    const precedent = document.activeElement;
+    const panneau = panneauRef.current;
+    const cadre = requestAnimationFrame(() => {
+      if (!panneau) {
+        return;
+      }
+      // Priorité à un champ explicitement désigné (premier champ de saisie),
+      // sinon au premier contrôle — jamais au bouton de fermeture en premier.
+      const premier =
+        panneau.querySelector("[data-modal-autofocus]") ??
+        panneau.querySelector(FOCUSABLES);
+      (premier ?? panneau).focus({ preventScroll: true });
+    });
+    const onKeydown = (event) => {
+      if (event.key !== "Tab" || !panneau) {
+        return;
+      }
+      const elements = [...panneau.querySelectorAll(FOCUSABLES)].filter(
+        (element) =>
+          !element.hidden &&
+          element.getAttribute("aria-hidden") !== "true" &&
+          (typeof element.checkVisibility === "function"
+            ? element.checkVisibility({ checkOpacity: false })
+            : true),
+      );
+      if (elements.length === 0) {
+        event.preventDefault();
+        panneau.focus({ preventScroll: true });
+        return;
+      }
+      const premier = elements[0];
+      const dernier = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === premier) {
+        event.preventDefault();
+        dernier.focus();
+      } else if (!event.shiftKey && document.activeElement === dernier) {
+        event.preventDefault();
+        premier.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeydown, true);
+    return () => {
+      cancelAnimationFrame(cadre);
+      document.removeEventListener("keydown", onKeydown, true);
+      if (precedent instanceof HTMLElement) {
+        precedent.focus({ preventScroll: true });
+      }
+    };
+  }, [actif, panneauRef]);
+}
+
 const MODAL_WIDTHS = {
   sm: 480,
   md: 720,
@@ -116,6 +180,8 @@ export const Modal = ({
   const [valeur, setValeur] = useState(isOpen === true);
   const [fermeture, setFermeture] = useState(false);
   const timerRef = useRef(null);
+  const panneauRef = useRef(null);
+  const titreId = useId();
   useEffect(() => {
     if (isOpen !== undefined) {
       if (isOpen) {
@@ -177,6 +243,7 @@ export const Modal = ({
   }, [valeur, isOpen, onClose]);
   useLockBodyScroll(valeur && nonFermeture);
   useEscapeKey(closeOnEscape && nonFermeture, handleClick);
+  useFocusTrap(valeur && nonFermeture, panneauRef);
   if (!valeur) {
     return null;
   }
@@ -319,10 +386,18 @@ export const Modal = ({
         }}
       />
       <div
+        ref={panneauRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
+        aria-labelledby={
+          !ariaLabel && title && !hideHeader ? titreId : undefined
+        }
         aria-label={
-          ariaLabel ?? (typeof title == "string" ? title : "Dialogue")
+          !ariaLabel && title && !hideHeader
+            ? undefined
+            : (ariaLabel ??
+              (typeof title == "string" ? title : "Dialogue"))
         }
         style={panneauStyle}
       >
@@ -396,6 +471,7 @@ export const Modal = ({
                 >
                   {title && (
                     <div
+                      id={titreId}
                       style={{
                         fontSize: 18,
                         fontWeight: 800,

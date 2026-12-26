@@ -105,6 +105,7 @@
   --color-border: #dbe3e9;
   --color-border-subtle: #ecf1f4;
   --color-border-strong: #c3d0d7;
+  --color-field-border: #849199;
   --color-surface-raised: #f9fafb;
   --color-surface-hover: #eef3f5;
   --color-overlay: #0c1a2673;
@@ -141,8 +142,8 @@
   --spacing-10: 40px;
   --spacing-12: 48px;
   --radius-full: 9999px;
-  --shadow-focus: 0 0 0 3px #06838f38;
-  --shadow-focus-danger: 0 0 0 3px #b2332733;
+  --shadow-focus: 0 0 0 2px #ffffff, 0 0 0 4px #057a86;
+  --shadow-focus-danger: 0 0 0 2px #ffffff, 0 0 0 4px #b23327;
   --shadow-toggle-thumb: 0 1px 3px #0f223633, 0 1px 2px #0f22361f;
   --font-heading:
     "Manrope Variable", "Manrope", "Inter Variable", "Inter", ui-sans-serif,
@@ -659,7 +660,6 @@
   :focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
-    border-radius: var(--radius-sm);
   }
   input:focus-visible,
   select:focus-visible,
@@ -2716,5 +2716,93 @@
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Champs de formulaire — langage unique partagé
+   (inputs natifs, Select et DatePicker). Une seule hauteur, un seul libellé,
+   une seule erreur : les rangées d'une grille ne peuvent plus être décalées.
+   --------------------------------------------------------------------------- */
+:root {
+  --field-h: 40px;
+}
+@media (max-width: 767px) {
+  :root {
+    --field-h: var(--touch-target);
+  }
+}
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.field-label__required {
+  color: var(--color-danger);
+}
+.field-control {
+  width: 100%;
+  box-sizing: border-box;
+  height: var(--field-h);
+  padding: 0 var(--spacing-3);
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-field-border);
+  background: var(--color-white);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--text-md);
+  font-weight: 500;
+  transition:
+    border-color var(--duration-fast) var(--ease-ui),
+    box-shadow var(--duration-fast) var(--ease-ui);
+}
+.field-control::placeholder {
+  color: var(--color-placeholder);
+  font-weight: 400;
+}
+.field-control:hover:not(:disabled):not([aria-invalid="true"]) {
+  border-color: var(--color-text-muted);
+}
+.field-control[aria-invalid="true"],
+.field-control[data-error="true"] {
+  border-color: var(--color-danger);
+}
+.field-control:disabled {
+  background: var(--color-surface);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+textarea.field-control {
+  height: auto;
+  min-height: 84px;
+  padding: var(--spacing-2) var(--spacing-3);
+  line-height: var(--leading-normal);
+  resize: vertical;
+}
+.field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--color-danger);
+}
+.field-help {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+/* Sur mobile on évite le zoom automatique d'iOS (police < 16px). */
+@media (max-width: 767px) {
+  .field-control {
+    font-size: 16px;
   }
 }
