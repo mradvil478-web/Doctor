@@ -443,3 +443,28 @@ Les 7 prescriptions existantes expiraient toutes à trois mois : aucune n'était
 JSDOM sur le bundle complet : bandeau `4 / 4 / 3 / 2 / 3 / 8`, filtre « Renouvellements » → 4 patients (Benali, Boudiaf, Bouzidi, Mansouri), filtre « Bilans à récupérer » → 4 patients, filtre « Factures » → 1 patient, désactivation → 9 patients, retour d'onglet → filtre bien réinitialisé, aucun message d'erreur. Les onglets Tous et Chirurgies sont inchangés (10 lignes chacun).
 
 Build `index-CneCF1gP.js`, `eslint` 0 erreur / 18 avertissements.
+
+---
+
+## 18. Onglet actif dans l'URL
+
+Les onglets de la page Patients étaient un état purement local : un rafraîchissement ramenait toujours sur « Tous », et un lien envoyé à un collègue ne pouvait pas pointer sur « Tâches à faire » ou « Chirurgies ».
+
+Désormais l'onglet actif est encodé dans l'URL :
+
+| Onglet | URL |
+|---|---|
+| Tous | `/patients` (aucun paramètre) |
+| Tâches à faire | `/patients?onglet=taches` |
+| Chirurgies | `/patients?onglet=chirurgies` |
+
+- `lireOngletDepuisUrl()` valide la valeur contre la liste des onglets connus : `?onglet=nimportequoi` retombe sur « Tous » au lieu d'un écran vide.
+- La synchronisation se fait par `history.replaceState` **en conservant l'état d'historique** : les changements d'écran restent dans l'historique, les clics d'onglets ne le polluent pas.
+- Un écouteur `popstate` réaligne l'onglet sur l'URL (bouton retour, lien partagé).
+- Le changement d'onglet est centralisé dans `changerOnglet` : bascule, remise à zéro des deux paginations et du filtre de tâches, et rejet des identifiants inconnus.
+
+Un bug latent a dû être corrigé au passage : au montage, `AppShell` faisait `history.replaceState(…, window.location.pathname)`, ce qui **effaçait la query string** et donc tout lien profond. Le montage conserve maintenant `pathname + search`.
+
+Vérifié en JSDOM : clic « Tâches » → URL `?onglet=taches`, « Chirurgies » → `?onglet=chirurgies`, retour sur « Tous » → `/patients` sans paramètre ; URL forcée + `popstate` → l'onglet suit ; paramètre invalide → « Tous » ; ouverture d'un dossier → `/patients/pat-001` (paramètre abandonné) puis retour arrière → `/patients?onglet=chirurgies` avec l'onglet restauré ; enfin, chargement direct de `/patients?onglet=taches` avec une session restaurée → arrivée directe sur « Tâches à faire » (9 lignes). Aucune erreur console.
+
+Build `index-C_kEIGKl.js`, `eslint` 0 erreur / 18 avertissements.

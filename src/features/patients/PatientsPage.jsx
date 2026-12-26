@@ -332,6 +332,17 @@ const BadgeChirurgie = ({ intervention }) => {
   );
 };
 
+const ONGLETS_PATIENTS = ["tous", "taches", "chirurgies"];
+
+/** Onglet encodé dans l'URL (`?onglet=taches`), « tous » par défaut. */
+function lireOngletDepuisUrl() {
+  if (typeof window === "undefined") {
+    return "tous";
+  }
+  const valeur = new URLSearchParams(window.location.search).get("onglet");
+  return valeur && ONGLETS_PATIENTS.includes(valeur) ? valeur : "tous";
+}
+
 const PATIENTS_PAGE_SIZE = 10;
 
 export const PatientsPage = ({
@@ -344,7 +355,7 @@ export const PatientsPage = ({
   const [recherche, setRecherche] = useState("");
   const [recherche2, setRecherche2] = useState("");
   const [page, setPage] = useState(1);
-  const [onglet, setOnglet] = useState("tous");
+  const [onglet, setOnglet] = useState(lireOngletDepuisUrl);
   const [tachesPatients, setTachesPatients] = useState(null);
   const [chargementTaches, setChargementTaches] = useState(false);
   const [erreurTaches, setErreurTaches] = useState(null);
@@ -382,6 +393,17 @@ export const PatientsPage = ({
       setPage(nbPages);
     }
   }, [page, nbPages]);
+  // Un changement d'onglet remet les paginations et le filtre de tâches à zéro.
+  const changerOnglet = useCallback((id) => {
+    if (!ONGLETS_PATIENTS.includes(id)) {
+      return;
+    }
+    setOnglet(id);
+    setPage(1);
+    setPageTaches(1);
+    setPageChirurgies(1);
+    setFiltreTache(null);
+  }, []);
   const chargerTaches = useCallback(async () => {
     setChargementTaches(true);
     setErreurTaches(null);
@@ -402,6 +424,33 @@ export const PatientsPage = ({
       chargerTaches();
     }
   }, [tachesPatients, chargementTaches, chargerTaches]);
+  // L'onglet actif est reflété dans l'URL : un lien partagé ou un
+  // rafraîchissement retombe sur le même onglet.
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const url = new URL(window.location.href);
+    if (onglet === "tous") {
+      url.searchParams.delete("onglet");
+    } else {
+      url.searchParams.set("onglet", onglet);
+    }
+    const cible = `${url.pathname}${url.search}${url.hash}`;
+    const actuelle = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (cible !== actuelle) {
+      // replaceState : l'historique garde les changements d'écran, pas les onglets.
+      window.history.replaceState(window.history.state, "", cible);
+    }
+  }, [onglet]);
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return undefined;
+    }
+    const surRetour = () => changerOnglet(lireOngletDepuisUrl());
+    window.addEventListener("popstate", surRetour);
+    return () => window.removeEventListener("popstate", surRetour);
+  }, [changerOnglet]);
   const chargerChirurgies = useCallback(async () => {
     setChargementChirurgies(true);
     setErreurChirurgies(null);
@@ -1205,13 +1254,7 @@ export const PatientsPage = ({
           },
         ]}
         activeId={onglet}
-        onChange={(id) => {
-          setOnglet(id);
-          setPage(1);
-          setPageTaches(1);
-          setFiltreTache(null);
-          setPageChirurgies(1);
-        }}
+        onChange={changerOnglet}
         variant="folder"
         padded={!isMobile}
         isMobile={isMobile}
