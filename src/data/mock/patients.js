@@ -119,7 +119,7 @@ export const mockPatients = [
     organisme_assurance: "militaire",
     taux_remboursement_pct: 100,
     date_expiration_chifa: undefined,
-    medecin_traitant_id: "med-003",
+    medecin_traitant_id: "med-002",
     statut: "actif",
     date_creation: "2024-02-01T10:00:00+01:00",
     est_mineur: false,
@@ -236,7 +236,7 @@ export const mockPatients = [
     organisme_assurance: "CNAS",
     taux_remboursement_pct: 80,
     date_expiration_chifa: "2027-06-30",
-    medecin_traitant_id: "med-004",
+    medecin_traitant_id: "med-002",
     statut: "actif",
     date_creation: "2025-01-10T10:00:00+01:00",
     est_mineur: false,
@@ -375,7 +375,7 @@ export const mockDossiers = [
   {
     dossier_id: "dos-005",
     patient_id: "pat-005",
-    medecin_createur_id: "med-003",
+    medecin_createur_id: "med-002",
     numero_dossier: "DOS-2024-00002",
     taille_initiale_cm: 170,
     poids_initial_kg: 95,
@@ -440,7 +440,7 @@ export const mockDossiers = [
   {
     dossier_id: "dos-010",
     patient_id: "pat-010",
-    medecin_createur_id: "med-004",
+    medecin_createur_id: "med-002",
     numero_dossier: "DOS-2025-00001",
     taille_initiale_cm: 180,
     poids_initial_kg: 88,
@@ -625,7 +625,7 @@ export const mockAntecedents = [
   {
     antecedent_id: "ant-008",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     type_antecedent: "médical",
     titre: "HTA grade 2",
     description: "Sous Bisoprolol 5mg + Périndopril 5mg",
@@ -641,7 +641,7 @@ export const mockAntecedents = [
   {
     antecedent_id: "ant-009",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     type_antecedent: "médical",
     titre: "Diabète type 2",
     description: "Diagnostiqué en 2015, sous Metformine 1g × 2/j",
@@ -657,7 +657,7 @@ export const mockAntecedents = [
   {
     antecedent_id: "ant-010",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     type_antecedent: "médical",
     titre: "Fibrillation auriculaire",
     description: "FA permanente depuis 2020, anticoagulé (Apixaban)",
@@ -673,7 +673,7 @@ export const mockAntecedents = [
   {
     antecedent_id: "ant-011",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     type_antecedent: "médical",
     titre: "Insuffisance cardiaque NYHA II",
     description: "IC à FEVG préservée, sous Furosémide",
@@ -721,7 +721,7 @@ export const mockAntecedents = [
   {
     antecedent_id: "ant-030",
     patient_id: "pat-010",
-    medecin_id: "med-004",
+    medecin_id: "med-002",
     type_antecedent: "chirurgical",
     titre: "Cholécystite aiguë",
     description: "Cholécystectomie laparoscopique prévue",
@@ -1080,7 +1080,7 @@ export const mockAllergies = [
   {
     allergie_id: "all-004",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     medicament_id: undefined,
     dci: "Iode (produit de contraste)",
     classe_therapeutique: "Produits de contraste iodés",
@@ -1168,7 +1168,7 @@ export const mockHospitalisations = [
   {
     hospitalisation_id: "hosp-001",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     etablissement: "CHU Mustapha Pacha, Alger",
     service: "Cardiologie",
     unite: "USIC",

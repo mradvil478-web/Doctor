@@ -67,12 +67,12 @@ export const mockJournalAudit = [
   },
   {
     log_id: "log-004",
-    utilisateur_id: "usr-005",
+    utilisateur_id: "usr-003",
     role: "assistant",
     action: "tentative_echouee",
     module: "securite",
     entite: "utilisateur",
-    entite_id: "usr-005",
+    entite_id: "usr-003",
     valeur_avant: {
       tentatives_connexion: 1,
     },
@@ -89,12 +89,12 @@ export const mockJournalAudit = [
   },
   {
     log_id: "log-005",
-    utilisateur_id: "usr-005",
+    utilisateur_id: "usr-003",
     role: "assistant",
     action: "alerte_exfiltration",
     module: "securite",
     entite: "utilisateur",
-    entite_id: "usr-005",
+    entite_id: "usr-003",
     valeur_avant: null,
     valeur_apres: {
       dossiers_accedes: 52,
@@ -169,7 +169,7 @@ export const mockJournalAudit = [
       nom: "Djebbar",
       prenom: "Kamel",
       date_naissance: "1978-09-12",
-      medecin_traitant_id: "med-004",
+      medecin_traitant_id: "med-002",
     },
     hash_document: null,
     appareil_id: null,
@@ -484,7 +484,7 @@ export const mockJournalAudit = [
   },
   {
     log_id: "log-022",
-    utilisateur_id: "usr-004",
+    utilisateur_id: "usr-002",
     role: "medecin",
     action: "validation",
     module: "appareils",
@@ -495,7 +495,7 @@ export const mockJournalAudit = [
     },
     valeur_apres: {
       statut: "validé",
-      valide_par: "usr-004",
+      valide_par: "usr-002",
       date_validation: "2025-01-20T11:30:00+01:00",
     },
     hash_document: null,
@@ -571,7 +571,7 @@ export const mockJournalAudit = [
   },
   {
     log_id: "log-026",
-    utilisateur_id: "usr-004",
+    utilisateur_id: "usr-002",
     role: "medecin",
     action: "creation",
     module: "chirurgie",
@@ -594,7 +594,7 @@ export const mockJournalAudit = [
   },
   {
     log_id: "log-027",
-    utilisateur_id: "usr-004",
+    utilisateur_id: "usr-002",
     role: "medecin",
     action: "creation",
     module: "courriers",
@@ -616,7 +616,7 @@ export const mockJournalAudit = [
   },
   {
     log_id: "log-028",
-    utilisateur_id: "usr-004",
+    utilisateur_id: "usr-002",
     role: "medecin",
     action: "envoi_courrier",
     module: "courriers",
@@ -778,7 +778,7 @@ export const mockJournalAudit = [
   },
   {
     log_id: "log-036",
-    utilisateur_id: "usr-004",
+    utilisateur_id: "usr-002",
     role: "medecin",
     action: "creation",
     module: "chirurgie",
@@ -801,7 +801,7 @@ export const mockJournalAudit = [
   },
   {
     log_id: "log-037",
-    utilisateur_id: "usr-004",
+    utilisateur_id: "usr-002",
     role: "medecin",
     action: "creation",
     module: "chirurgie",
@@ -912,7 +912,7 @@ export const mockJournalAudit = [
   },
   {
     log_id: "log-043",
-    utilisateur_id: "usr-004",
+    utilisateur_id: "usr-002",
     role: "medecin",
     action: "deconnexion",
     module: "securite",
@@ -1073,7 +1073,7 @@ export const mockVersions = [
     version_numero: 1,
     donnees: {
       patient_id: "pat-010",
-      medecin_createur_id: "med-004",
+      medecin_createur_id: "med-002",
       numero_dossier: "DOS-2025-00001",
       taille_initiale_cm: 180,
       poids_initial_kg: 88,
@@ -1081,7 +1081,7 @@ export const mockVersions = [
       statut: "actif",
     },
     motif_modification: "Création dossier médical patient Djebbar Kamel",
-    modifie_par: "usr-004",
+    modifie_par: "usr-002",
     date_modification: "2025-01-10T10:00:00+01:00",
   },
   {
@@ -1120,7 +1120,7 @@ export const mockVersions = [
     version_numero: 2,
     donnees: {
       statut: "validé",
-      valide_par: "usr-004",
+      valide_par: "usr-002",
       date_validation: "2025-01-20T11:30:00+01:00",
       donnees_extraites: {
         rythme: "Fibrillation auriculaire",
@@ -1128,8 +1128,8 @@ export const mockVersions = [
         qtc_ms: 432,
       },
     },
-    motif_modification: "Validation médicale ECG — Pr Khelifi",
-    modifie_par: "usr-004",
+    motif_modification: "Validation médicale ECG — Dr Meziane",
+    modifie_par: "usr-002",
     date_modification: "2025-01-20T11:30:00+01:00",
   },
   {
@@ -1166,7 +1166,7 @@ export const mockVersions = [
       patient_id: "pat-005",
     },
     motif_modification: "Création courrier référence — IC décompensée",
-    modifie_par: "usr-004",
+    modifie_par: "usr-002",
     date_modification: "2025-01-20T11:15:00+01:00",
   },
 ];
@@ -1175,7 +1175,7 @@ export const mockDocuments = [
   {
     document_id: "doc-001",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     consultation_id: null,
     bilan_id: null,
     imagerie_id: null,
@@ -1270,7 +1270,7 @@ export const mockDocuments = [
   {
     document_id: "doc-004",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     consultation_id: "cons-004",
     bilan_id: null,
     imagerie_id: "img-001",
@@ -1303,7 +1303,7 @@ export const mockDocuments = [
   {
     document_id: "doc-005",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     consultation_id: "cons-004",
     bilan_id: null,
     imagerie_id: null,
@@ -1334,7 +1334,7 @@ export const mockDocuments = [
   {
     document_id: "doc-006",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     consultation_id: "cons-004",
     bilan_id: null,
     imagerie_id: null,
@@ -1366,7 +1366,7 @@ export const mockDocuments = [
   {
     document_id: "doc-007",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     consultation_id: "cons-004",
     bilan_id: null,
     imagerie_id: null,
@@ -1398,7 +1398,7 @@ export const mockDocuments = [
   {
     document_id: "doc-008",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     consultation_id: "cons-004",
     bilan_id: null,
     imagerie_id: null,
@@ -1429,7 +1429,7 @@ export const mockDocuments = [
   {
     document_id: "doc-009",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     consultation_id: "cons-004",
     bilan_id: null,
     imagerie_id: null,
@@ -1460,7 +1460,7 @@ export const mockDocuments = [
   {
     document_id: "doc-010",
     patient_id: "pat-003",
-    medecin_id: "med-004",
+    medecin_id: "med-002",
     consultation_id: "cons-003",
     bilan_id: null,
     imagerie_id: null,
@@ -1484,14 +1484,14 @@ export const mockDocuments = [
     date_validation_medecin: "2024-12-06T09:00:00+01:00",
     description: "Compte-rendu opératoire thyroïdectomie totale — ISO J+15",
     date_upload: "2024-12-06T09:00:00+01:00",
-    uploade_par: "usr-004",
+    uploade_par: "usr-002",
     deleted_at: null,
     deleted_by: null,
   },
   {
     document_id: "doc-011",
     patient_id: "pat-003",
-    medecin_id: "med-004",
+    medecin_id: "med-002",
     consultation_id: "cons-003",
     bilan_id: null,
     imagerie_id: null,
@@ -1516,14 +1516,14 @@ export const mockDocuments = [
     date_validation_medecin: "2025-01-20T10:05:00+01:00",
     description: "Photo J+15 — Plaie cervicale infectée post-thyroïdectomie",
     date_upload: "2025-01-20T10:00:00+01:00",
-    uploade_par: "usr-004",
+    uploade_par: "usr-002",
     deleted_at: null,
     deleted_by: null,
   },
   {
     document_id: "doc-012",
     patient_id: "pat-007",
-    medecin_id: "med-004",
+    medecin_id: "med-002",
     consultation_id: "cons-005",
     bilan_id: null,
     imagerie_id: null,
@@ -1547,14 +1547,14 @@ export const mockDocuments = [
     date_validation_medecin: "2025-01-20T11:35:00+01:00",
     description: "Photo J1 — Plaie pied diabétique talon droit",
     date_upload: "2025-01-20T11:30:00+01:00",
-    uploade_par: "usr-005",
+    uploade_par: "usr-003",
     deleted_at: null,
     deleted_by: null,
   },
   {
     document_id: "doc-013",
     patient_id: "pat-010",
-    medecin_id: "med-004",
+    medecin_id: "med-002",
     consultation_id: "cons-007",
     bilan_id: null,
     imagerie_id: null,
@@ -1717,7 +1717,7 @@ export const mockDocuments = [
   {
     document_id: "doc-018",
     patient_id: "pat-005",
-    medecin_id: "med-003",
+    medecin_id: "med-002",
     consultation_id: null,
     bilan_id: null,
     imagerie_id: null,
@@ -2005,7 +2005,7 @@ export const mockDocuments = [
     description:
       "OCT Heidelberg Spectralis RNFL + Macula bilateral — OD RNFL inférieur 68µm (hors normes) / OG 78µm (borderline) — Progression OD confirmée vs examen 2024",
     date_upload: "2025-01-20T11:20:00+01:00",
-    uploade_par: "usr-004",
+    uploade_par: "usr-002",
     deleted_at: null,
     deleted_by: null,
   },
@@ -2038,7 +2038,7 @@ export const mockDocuments = [
     description:
       "Champ visuel HFA3 SITA Standard 24-2 — OD : MD -4.2 dB / VFI 88% — progression vs -3.8 dB (2024) — OG : MD -1.5 dB / VFI 96% — stable",
     date_upload: "2025-01-20T11:25:00+01:00",
-    uploade_par: "usr-004",
+    uploade_par: "usr-002",
     deleted_at: null,
     deleted_by: null,
   },
@@ -2071,7 +2071,7 @@ export const mockDocuments = [
     description:
       "Rétinographie Canon CR-2 Plus AF — OD : C/D 0.7 encoche polaire inférieure — staphylome post — OG : C/D 0.6 stable",
     date_upload: "2025-01-20T11:15:00+01:00",
-    uploade_par: "usr-004",
+    uploade_par: "usr-002",
     deleted_at: null,
     deleted_by: null,
   },

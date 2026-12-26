@@ -162,18 +162,6 @@ export const utilisateursDb = {
       accordee: true,
     },
     {
-      utilisateur_id: "usr-005",
-      module: "patients",
-      action: "voir",
-      accordee: true,
-    },
-    {
-      utilisateur_id: "usr-005",
-      module: "agenda",
-      action: "voir",
-      accordee: true,
-    },
-    {
       utilisateur_id: "usr-002",
       module: "patients",
       action: "voir",
@@ -205,9 +193,9 @@ export const utilisateursDb = {
     },
   ],
   seq: {
-    user: 6,
-    medecin: 4,
-    assistant: 2,
+    user: 3,
+    medecin: 2,
+    assistant: 1,
   },
 };
 

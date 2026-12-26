@@ -494,7 +494,7 @@ export const mockCertificats = [
     certificat_id: "cert-003",
     numero_certificat: "CERT-2025-00003",
     patient_id: "pat-010",
-    medecin_id: "med-004",
+    medecin_id: "med-002",
     consultation_id: "cons-007",
     type_certificat: "pre_operatoire",
     objet_certificat: "Aptitude à la cholécystectomie laparoscopique — ASA II",

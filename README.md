@@ -14,8 +14,13 @@ npm run build    # crée le dossier dist/
 npm run preview  # teste la version compilée
 ```
 
-Comptes de démonstration (mot de passe `password`) : k.benali@cabinet.dz (propriétaire),
-s.meziane, o.khelifi, y.rahmani (médecins), f.hadj, n.boukhari (assistants), tous @cabinet.dz.
+Comptes de démonstration (mot de passe `password`), un par rôle :
+
+| Rôle | Email |
+| --- | --- |
+| Propriétaire (Dr Karim Benali) | k.benali@cabinet.dz |
+| Médecin (Dr Samira Meziane) | s.meziane@cabinet.dz |
+| Assistant (Fatima Hadj) | f.hadj@cabinet.dz |
 
 ## Origine de ce code
 

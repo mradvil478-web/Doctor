@@ -9,7 +9,7 @@ export const mockCabinet = {
   logo: "/assets/logo-cabinet.png",
   numero_fiscal: "NIF-123456789",
   description:
-    "Cabinet médical pluridisciplinaire regroupant médecine générale, gynécologie, cardiologie et chirurgie.",
+    "Cabinet médical regroupant médecine générale et gynécologie, avec le soutien de deux praticiens.",
 };
 
 export const mockConfiguration = {
@@ -102,35 +102,5 @@ export const mockVacations = [
     salle: "Salle 2",
     duree_slot_min: 30,
     actif: true,
-  },
-  {
-    vacation_id: "vac-008",
-    medecin_id: "med-003",
-    jour_semaine: 0,
-    heure_debut: "08:00",
-    heure_fin: "12:00",
-    salle: "Salle 3",
-    duree_slot_min: 45,
-    actif: true,
-  },
-  {
-    vacation_id: "vac-009",
-    medecin_id: "med-003",
-    jour_semaine: 2,
-    heure_debut: "14:00",
-    heure_fin: "18:00",
-    salle: "Salle 3",
-    duree_slot_min: 45,
-    actif: true,
-  },
-  {
-    vacation_id: "vac-010",
-    medecin_id: "med-004",
-    jour_semaine: 1,
-    heure_debut: "08:00",
-    heure_fin: "12:00",
-    salle: "Salle 4",
-    duree_slot_min: 60,
-    actif: false,
   },
 ];
