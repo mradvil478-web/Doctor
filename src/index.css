@@ -1776,7 +1776,7 @@
     align-items: center;
     gap: 10px;
     min-height: 46px;
-    padding: 0 var(--spacing-2) 0 var(--spacing-4);
+    padding: 0 10px 0 var(--spacing-4);
     border: 1.5px solid var(--color-border);
     border-radius: var(--radius-lg);
     background: var(--color-surface-raised);
@@ -1816,13 +1816,26 @@
     min-width: 0;
     padding: 11px 0;
     border: none;
+    border-radius: 0;
     background: none;
     outline: none;
+    /* Le focus est dessiné par le conteneur (.login-field__input-wrap) :
+       on neutralise l'anneau et l'arrondi que la base applique à l'input,
+       sinon un second cadre apparaît à l'intérieur du champ. */
+    box-shadow: none;
+    caret-color: var(--color-primary);
     font-family: inherit;
     font-size: var(--text-md);
     color: var(--color-text);
     letter-spacing: normal;
     text-transform: none;
+  }
+  /* Filet de sécurité : même si le cascade des couches était aplati, ce
+     sélecteur (plus spécifique que `input:focus-visible`) garde le champ
+     sans anneau propre — le focus reste porté par le conteneur. */
+  .login-field__input-wrap .login-field__input {
+    border-radius: 0;
+    box-shadow: none;
   }
   .login-field__input--mobile {
     padding: 12px 0;
@@ -1855,6 +1868,10 @@
   .login-field__toggle:focus-visible {
     outline: none;
     box-shadow: var(--shadow-focus);
+    color: var(--color-primary);
+  }
+  .login-field__toggle[aria-pressed="true"] {
+    background: var(--color-primary-light);
     color: var(--color-primary);
   }
   .login-field__toggle:disabled {
@@ -2120,8 +2137,11 @@
     flex: 1;
     min-width: 0;
     border: none;
+    border-radius: 0;
     background: none;
     outline: none;
+    box-shadow: none;
+    caret-color: var(--color-primary);
     font-family: inherit;
     font-size: var(--text-base);
     color: var(--color-text);

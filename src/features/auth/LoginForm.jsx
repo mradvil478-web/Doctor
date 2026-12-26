@@ -193,6 +193,9 @@ export const LoginForm = ({
             <button
               type="button"
               onClick={() => setShowPw(!showPw)}
+              // Garde le curseur dans le champ : sans cela, cliquer sur l'œil
+              // retire le focus et la position de saisie est perdue.
+              onMouseDown={(event) => event.preventDefault()}
               disabled={loading}
               aria-label={
                 showPw ? "Masquer le mot de passe" : "Afficher le mot de passe"
