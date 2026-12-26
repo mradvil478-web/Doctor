@@ -252,3 +252,33 @@ Le POST force `organisme_assurance: "non_assure"` et n'assigne ni `medecin_trait
 | Interactions pour une date de naissance de 1965 | ≈ 744 | **≤ 4** |
 | Confirmation avant perte de saisie | non | **oui** |
 | Détection de doublon | non | **oui** |
+
+---
+
+## 11. Résultats après correction (mesurés sur le rendu réel)
+
+Les trois lots ont été appliqués. Mesures refaites avec le même protocole (montage de la modale dans un DOM navigateur, build de développement) :
+
+| Indicateur | Avant | Après |
+|---|---|---|
+| Contrôles sans nom accessible | 9 / 18 | **0 / 18** |
+| `label[for]` | 0 / 13 | **12 / 12** |
+| `aria-required` | 1 | **6** |
+| `autocomplete` | 0 | **9** |
+| `aria-invalid` après soumission invalide | 0 | **4** (les 4 champs obligatoires) |
+| État du sexe exposé | aucun | **`radiogroup` + `aria-checked`**, aucun défaut |
+| Focus visible (date, listes) | supprimé (`!important`) | **contour 2 px** ; anneau global passé de 1,34:1 à un double anneau blanc + `#057a86` |
+| Bordure de champ | 1,30:1 | **3,24:1** (`--color-field-border: #849199`) |
+| Hauteurs dans une rangée | 34 / 40 / 44 px | **une seule** (`--field-h` 40 px, 44 px mobile) |
+| Styles de libellés | 3 | **1** (`.field-label`) |
+| Rayon au focus | 8 → 6 px | **stable** |
+| Interactions pour une date de 1965 | ≈ 744 | **1** (saisie `12/04/1965`) ou **4** (calendrier → année) |
+| Piège de focus / restitution | absent | **`Tab` et `Shift+Tab` bouclent**, focus rendu au déclencheur |
+| Fermeture avec saisie en cours | perte silencieuse | **« Abandonner la saisie ? »** |
+| Doublons | aucun contrôle | **recherche nom + prénom + date**, bannière + case d'acceptation obligatoire |
+| Après création | patient ignoré | **toast avec n° de dossier + action « Ouvrir le dossier »** |
+| Brouillon | aucun | **restauré** (`sessionStorage`), purgé après enregistrement ou abandon |
+
+Vérifications automatisées passées : `npm run build` (CSS 69,5 kB, JS 1 094,87 kB + référentiel à la demande), `npx eslint src` (0 erreur, 18 avertissements préexistants), parcours complet connexion → liste patients → modale (0 erreur runtime, 0 champ sans nom), et scénarios de la modale (validation, doublon, garde-fou, enregistrement).
+
+Reste hors périmètre de cette passe (voir §4, NP-18) : médecin traitant et organisme d'assurance ne sont toujours pas demandés à la création ; le serveur mock continue d'accepter toute charge utile.

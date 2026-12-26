@@ -185,12 +185,6 @@ export const PatientsPage = ({
   const handleClose2 = useCallback(() => {
     setPatient(null);
   }, []);
-  const handleSaved2 = useCallback(
-    (valeur) => {
-      refetch();
-    },
-    [refetch],
-  );
   const handleUpdated = useCallback(
     (valeur) => {
       refetch();
@@ -712,7 +706,8 @@ export const PatientsPage = ({
         <PatientFormModal
           mode="create"
           onClose={() => setCreationOuverte(false)}
-          onSaved={handleSaved2}
+          onSaved={() => refetch()}
+          onOpenDossier={handleDossier}
           isMobile={isMobile}
         />
       )}
