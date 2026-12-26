@@ -872,7 +872,8 @@ export const DossierPatientPage = ({
     },
     {
       id: "antecedents",
-      label: "Antécédents et allergies",
+      label: "Antécédents",
+      ariaLabel: "Antécédents et allergies",
       icon: ClipboardList,
     },
     {

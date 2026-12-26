@@ -574,9 +574,9 @@ JSDOM, bureau et mobile (390 px) :
 
 Build `index-CEb73ua0.js`, `eslint` 0 erreur / 18 avertissements.
 
-## 21. Onglet « Antécédents et allergies »
+## 21. Onglet « Antécédents »
 
-Nouvel onglet du dossier patient, placé **juste après Profil** (avant Historique) : c'est la lecture clinique la plus fréquente en consultation, et une allergie non vue est un risque iatrogène direct.
+Nouvel onglet du dossier patient, placé **juste après Profil** (avant Historique). Le libellé visible tient en un seul mot — « Antécédents » — pour rester lisible dans la barre d'onglets ; le libellé accessible complet (« Antécédents et allergies ») est porté par `aria-label`, et la section Allergies reste la première du panneau : c'est la lecture clinique la plus fréquente en consultation, et une allergie non vue est un risque iatrogène direct.
 
 ### Décisions de conception
 
@@ -597,7 +597,7 @@ Les antécédents utilisent `faible|modere|eleve|critique`, les allergies `leger
 
 JSDOM, bureau (1440 px) et mobile (390 px) :
 
-- ordre des onglets : Profil | **Antécédents et allergies** | Historique | Facturation ;
+- ordre des onglets : Profil | **Antécédents** | Historique | Facturation ;
 - dossier avec allergie sévère (Mansouri) : bandeau « Allergie sévère à vérifier avant toute prescription — Amoxicilline (Anaphylaxie) », carte avec liseré et badge Critique ;
 - dossier sans allergie (Khelifi) : aucun bandeau, « Aucune allergie connue à ce jour. », sections Antécédents médicaux et Vaccinations, filtres « Tout 2 / Antécédents médicaux 1 / Vaccinations 1 » ;
 - filtre Vaccinations : seule la section Vaccinations reste affichée, `aria-pressed` basculé ;

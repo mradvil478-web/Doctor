@@ -60,6 +60,7 @@ export const Tabs = ({
                 }
               }}
               disabled={nonNonDisabled}
+              aria-label={tab.ariaLabel}
               aria-selected={ariaSelected}
               aria-current={ariaSelected ? "page" : undefined}
               aria-disabled={nonNonDisabled || undefined}

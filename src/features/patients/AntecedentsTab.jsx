@@ -18,7 +18,7 @@ import { SEVERITES_ALLERGIE } from "../../utils/severitesAllergie.js";
 import { formatDate } from "../../utils/patientDisplay.js";
 
 /**
- * Onglet « Antécédents et allergies » du dossier patient.
+ * Onglet « Antécédents » (antécédents et allergies) du dossier patient.
  *
  * Principe de conception : ce n'est pas un journal, c'est un écran de sécurité.
  * Les allergies passent avant l'histoire médicale, les éléments critiques
