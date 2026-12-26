@@ -64,7 +64,6 @@ import {
   heartbeatConsultation,
   terminerConsultation,
   unlockConsultation,
-  updateConsultation,
 } from "../../services/consultationsApi.js";
 import { getListesConsultation } from "../../services/listesConsultationApi.js";
 import { searchMedicaments } from "../../services/medicamentsApi.js";
@@ -547,62 +546,6 @@ export const ConsultationPage = ({
         });
     }
   }, [consultationId, patientId, medecinId, rdvId]);
-  const lancerCreateConsultation = useCallback(async () => {
-    if (consultationId2) {
-      return consultationId2;
-    }
-    if (!motifId) {
-      toast.error(
-        "Motif requis",
-        "Indiquez le motif dans l’onglet Consultation — c’est le seul champ obligatoire pour créer la consultation.",
-      );
-      setActiveId("consultation");
-      return null;
-    }
-    try {
-      const consultation = await createConsultation({
-        patient_id: patientId,
-        motif_id: motifId,
-        diagnostic_id: diagnosticId,
-        rdv_id: rdvId,
-        visite_id: visiteId ?? undefined,
-        examen_clinique: examenClinique.trim() || undefined,
-      });
-      setConsultationId(consultation.consultation_id);
-      setNumeroConsultation(consultation.numero_consultation ?? null);
-      setVisiteId(consultation.visite_id ?? visiteId ?? null);
-      setNumeroVisite(consultation.numero_visite ?? null);
-      demarrerHeartbeat(consultation.consultation_id);
-      const valeur = evaluerConstantes(
-        valeur2,
-        patientId,
-        consultation.consultation_id,
-      );
-      if (valeur) {
-        try {
-          await createConstantes(valeur);
-        } catch {}
-      }
-      return consultation.consultation_id;
-    } catch (error) {
-      toast.error(
-        "Erreur",
-        `Impossible de créer la consultation : ${error.message}`,
-      );
-      return null;
-    }
-  }, [
-    consultationId2,
-    motifId,
-    diagnosticId,
-    rdvId,
-    patientId,
-    examenClinique,
-    valeur2,
-    demarrerHeartbeat,
-    toast,
-    visiteId,
-  ]);
   const lancerFinaliserOrdonnanceRef = useRef(null);
   const terminerSansFacture = useCallback(() => {
     setFacturationOuverte(false);
@@ -616,52 +559,6 @@ export const ConsultationPage = ({
       onTerminee();
     }
   }, [consultationAFacturer, onFacturer, onTerminee, patientId]);
-  const lancerUpdateConsultation = useCallback(async () => {
-    setSaving(true);
-    try {
-      const valeur = await lancerCreateConsultation();
-      if (!valeur) {
-        return;
-      }
-      const resultat = await updateConsultation(valeur, {
-        motif_id: motifId ?? undefined,
-        diagnostic_id: diagnosticId ?? undefined,
-        examen_clinique: examenClinique.trim() || undefined,
-      });
-      const valeur3 = evaluerConstantes(valeur2, patientId, valeur);
-      if (valeur3) {
-        try {
-          await createConstantes(valeur3);
-        } catch {}
-      }
-      setNumeroConsultation(
-        (prev) => prev ?? resultat.numero_consultation ?? null,
-      );
-      setNumeroVisite((prev) => prev ?? resultat.numero_visite ?? null);
-      const numeroConsultation = resultat.numero_visite
-        ? `Visite ${resultat.numero_visite} · ${resultat.numero_consultation}`
-        : resultat.numero_consultation;
-      toast.success(
-        "Consultation enregistrée",
-        `${numeroConsultation} — vous pouvez poursuivre ou finaliser.`,
-      );
-    } catch (error) {
-      toast.error(
-        "Erreur",
-        `Impossible d'enregistrer la consultation : ${error.message}`,
-      );
-    } finally {
-      setSaving(false);
-    }
-  }, [
-    lancerCreateConsultation,
-    motifId,
-    diagnosticId,
-    examenClinique,
-    valeur2,
-    patientId,
-    toast,
-  ]);
   const lancerCreateConsultation2 = useCallback(async () => {
     if (!motifId && !consultationId2) {
       toast.error(
@@ -887,33 +784,6 @@ Motif d'acceptation (obligatoire, tracé dans l'ordonnance) :`);
     },
     [items, itemId, patientId, visiteId, consultation, toast],
   );
-  const enregistrerOrdonnance = useCallback(async () => {
-    if (!items.length) {
-      toast.info(
-        "Aucun médicament à enregistrer",
-        "Ajoutez au moins un médicament avant d’enregistrer l’ordonnance.",
-      );
-      return;
-    }
-    setSaving2(true);
-    try {
-      const resultat = await lancerUpdateOrdonnance();
-      if (!resultat) {
-        return;
-      }
-      toast.success(
-        "Ordonnance enregistrée",
-        `${resultat.numero ?? ""} — imprimable dès maintenant.`,
-      );
-    } catch (error) {
-      toast.error(
-        "Erreur",
-        `Impossible d'enregistrer l'ordonnance : ${error.message}`,
-      );
-    } finally {
-      setSaving2(false);
-    }
-  }, [items, lancerUpdateOrdonnance, toast]);
   const lancerFinaliserOrdonnance = useCallback(
     async (valeur) => {
       if (!items.length) {
@@ -1007,7 +877,7 @@ Motif d'acceptation (obligatoire, tracé dans l'ordonnance) :`);
       } catch (error) {
         toast.error(
           "Erreur",
-          `Impossible de supprimer le brouillon : ${error.message}`,
+          `Impossible de supprimer l'ordonnance en cours : ${error.message}`,
         );
       }
     }
@@ -1187,11 +1057,6 @@ Motif d'acceptation (obligatoire, tracé dans l'ordonnance) :`);
           onFinalize: () => {
             lancerFinaliserOrdonnance();
           },
-          onSave: () => {
-            enregistrerOrdonnance();
-          },
-          saveLabel: "Enregistrer l’ordonnance",
-          saving: saving2,
           saved: !!itemId,
           finalizing: saving2,
           finalizeLabel: "Finaliser",
@@ -1204,11 +1069,6 @@ Motif d'acceptation (obligatoire, tracé dans l'ordonnance) :`);
           onFinalize: () => {
             lancerCreateConsultation2();
           },
-          onSave: () => {
-            lancerUpdateConsultation();
-          },
-          saveLabel: "Enregistrer la consultation",
-          saving,
           saved: !!consultationId2,
           finalizing: saving,
         };
@@ -1440,7 +1300,7 @@ Motif d'acceptation (obligatoire, tracé dans l'ordonnance) :`);
                   }}
                 >
                   <SectionCard
-                    title="Constantes vitales"
+                    title="Constantes · Motif · Examen"
                     action={
                       libelleImc ? (
                         <span
@@ -1463,121 +1323,75 @@ Motif d'acceptation (obligatoire, tracé dans l'ordonnance) :`);
                   >
                     <div
                       style={{
-                        display: "grid",
-                        gridTemplateColumns: isMobile
-                          ? "repeat(3, minmax(0, 1fr))"
-                          : "repeat(9, minmax(0, 1fr))",
-                        gap: "var(--spacing-3) var(--spacing-2)",
+                        minWidth: 0,
                       }}
                     >
-                      {CHAMPS_CONSTANTES.map((item) => (
-                        <div
-                          key={item.key}
-                          style={{
-                            minWidth: 0,
-                          }}
-                        >
-                          <label
+                      <h4
+                        style={{
+                        margin: "0 0 var(--spacing-2)",
+                        fontSize: 11,
+                        fontWeight: 800,
+                        letterSpacing: "var(--tracking-caps)",
+                        textTransform: "uppercase",
+                        color: "var(--color-text-secondary)",
+                      }}
+                      >
+                        Constantes vitales
+                      </h4>
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: isMobile
+                            ? "repeat(3, minmax(0, 1fr))"
+                            : "repeat(9, minmax(0, 1fr))",
+                          gap: "var(--spacing-3) var(--spacing-2)",
+                        }}
+                      >
+                        {CHAMPS_CONSTANTES.map((item) => (
+                          <div
+                            key={item.key}
                             style={{
-                              display: "block",
-                              marginBottom: 3,
-                              textAlign: "center",
-                              fontSize: 10,
-                              fontWeight: 700,
-                              letterSpacing: "0.02em",
-                              textTransform: "uppercase",
-                              color: "var(--color-text-faint)",
+                              minWidth: 0,
                             }}
                           >
-                            {item.label}
-                          </label>
-                          <input
-                            type={item.type}
-                            step={item.step}
-                            inputMode={item.step ? "decimal" : "numeric"}
-                            value={valeur2[item.key]}
-                            onChange={(event) =>
-                              setValeur2((prev) => ({
-                                ...prev,
-                                [item.key]: event.target.value,
-                              }))
-                            }
-                            placeholder={item.placeholder}
-                            disabled={valeur4}
-                            aria-label={item.label}
-                            style={{
-                              ...getInputStyle(valeur4),
-                              padding: "0 4px",
-                              textAlign: "center",
-                              fontVariantNumeric: "tabular-nums",
-                            }}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </SectionCard>
-                  <SectionCard title={"Motif & examen"}>
-                    <div
-                      style={{
-                        minWidth: 0,
-                      }}
-                    >
-                      <ChampLabel>Motif de consultation</ChampLabel>
-                      <MotifSelect
-                        value={motifLibelle}
-                        onSelect={(valeur, valeur2) => {
-                          setMotifLibelle(valeur);
-                          setMotifId(valeur2);
-                        }}
-                        motifs={motifs}
-                        disabled={valeur4}
-                      />
-                      {!valeur4 && motifId && (
-                        <div
-                          style={{
-                            marginTop: 4,
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 4,
-                            fontSize: 11,
-                            fontWeight: 700,
-                            color: "var(--color-success)",
-                          }}
-                        >
-                          <CircleCheck size={11} />
-                          {" Motif validé"}
-                        </div>
-                      )}
-                      {!valeur4 && !motifId && motifLibelle.trim() !== "" && (
-                        <div
-                          style={{
-                            marginTop: 4,
-                            fontSize: 11,
-                            color: "var(--color-warn)",
-                            fontWeight: 600,
-                          }}
-                        >
-                          Motif libre — sélectionnez-le dans la liste pour le
-                          lier au dossier
-                        </div>
-                      )}
-                    </div>
-                    <div
-                      style={{
-                        minWidth: 0,
-                      }}
-                    >
-                      <ChampLabel>Examen clinique</ChampLabel>
-                      <textarea
-                        value={examenClinique}
-                        onChange={(event) =>
-                          setExamenClinique(event.target.value)
-                        }
-                        rows={3}
-                        disabled={valeur4}
-                        style={getTextareaStyle(valeur4)}
-                        placeholder="Observations, examen physique…"
-                      />
+                            <label
+                              style={{
+                                display: "block",
+                                marginBottom: 3,
+                                textAlign: "center",
+                                fontSize: 10,
+                                fontWeight: 700,
+                                letterSpacing: "0.02em",
+                                textTransform: "uppercase",
+                                color: "var(--color-text-faint)",
+                              }}
+                            >
+                              {item.label}
+                            </label>
+                            <input
+                              type={item.type}
+                              step={item.step}
+                              inputMode={item.step ? "decimal" : "numeric"}
+                              value={valeur2[item.key]}
+                              onChange={(event) =>
+                                setValeur2((prev) => ({
+                                  ...prev,
+                                  [item.key]: event.target.value,
+                                }))
+                              }
+                              placeholder={item.placeholder}
+                              disabled={valeur4}
+                              aria-label={item.label}
+                              style={{
+                                ...getInputStyle(valeur4),
+                                padding: "0 4px",
+                                textAlign: "center",
+                                fontVariantNumeric: "tabular-nums",
+                              }}
+                            />
+                          </div>
+                        ))}
+                      </div>
                     </div>
                     <div
                       style={{
@@ -1590,46 +1404,131 @@ Motif d'acceptation (obligatoire, tracé dans l'ordonnance) :`);
                         minWidth: 0,
                       }}
                     >
-                      <ChampLabel>Diagnostic · facultatif</ChampLabel>
-                      <DiagnosticSelect
-                        value={valeur}
-                        onSelect={(valeur, valeur2) => {
-                          setValeur(valeur);
-                          setDiagnosticId(valeur2);
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "var(--spacing-4)",
+                          minWidth: 0,
                         }}
-                        autorises={autorises2}
-                        specialiteId={specialiteId}
-                        disabled={valeur4}
-                      />
-                      {!valeur4 && diagnosticId && (
+                      >
                         <div
                           style={{
-                            marginTop: 4,
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 4,
-                            fontSize: 11,
-                            fontWeight: 700,
-                            color: "var(--color-success)",
+                            minWidth: 0,
                           }}
                         >
-                          <CircleCheck size={11} />
-                          {" Diagnostic validé"}
+                          <ChampLabel>Motif de consultation</ChampLabel>
+                          <MotifSelect
+                            value={motifLibelle}
+                            onSelect={(valeur, valeur2) => {
+                              setMotifLibelle(valeur);
+                              setMotifId(valeur2);
+                            }}
+                            motifs={motifs}
+                            disabled={valeur4}
+                          />
+                          {!valeur4 && motifId && (
+                            <div
+                              style={{
+                                marginTop: 4,
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: "var(--color-success)",
+                              }}
+                            >
+                              <CircleCheck size={11} />
+                              {" Motif validé"}
+                            </div>
+                          )}
+                          {!valeur4 && !motifId && motifLibelle.trim() !== "" && (
+                            <div
+                              style={{
+                                marginTop: 4,
+                                fontSize: 11,
+                                color: "var(--color-warn)",
+                                fontWeight: 600,
+                              }}
+                            >
+                              Motif libre — sélectionnez-le dans la liste pour le
+                              lier au dossier
+                            </div>
+                          )}
                         </div>
-                      )}
-                      {!valeur4 && !diagnosticId && valeur.trim() !== "" && (
                         <div
                           style={{
-                            marginTop: 4,
-                            fontSize: 11,
-                            color: "var(--color-text-faint)",
-                            fontWeight: 600,
+                            minWidth: 0,
                           }}
                         >
-                          Sélection d’un diagnostic non requise pour finaliser
+                          <ChampLabel>Examen clinique</ChampLabel>
+                          <textarea
+                            value={examenClinique}
+                            onChange={(event) =>
+                              setExamenClinique(event.target.value)
+                            }
+                            rows={3}
+                            disabled={valeur4}
+                            style={getTextareaStyle(valeur4)}
+                            placeholder="Observations, examen physique…"
+                          />
                         </div>
-                      )}
+                        <div
+                          style={{
+                            height: 1,
+                            background: "var(--color-border-subtle)",
+                          }}
+                        />
+                        <div
+                          style={{
+                            minWidth: 0,
+                          }}
+                        >
+                          <ChampLabel>Diagnostic (CIM-10) · facultatif</ChampLabel>
+                          <DiagnosticSelect
+                            value={valeur}
+                            onSelect={(valeur, valeur2) => {
+                              setValeur(valeur);
+                              setDiagnosticId(valeur2);
+                            }}
+                            autorises={autorises2}
+                            specialiteId={specialiteId}
+                            disabled={valeur4}
+                          />
+                          {!valeur4 && diagnosticId && (
+                            <div
+                              style={{
+                                marginTop: 4,
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: "var(--color-success)",
+                              }}
+                            >
+                              <CircleCheck size={11} />
+                              {" Diagnostic validé"}
+                            </div>
+                          )}
+                          {!valeur4 && !diagnosticId && valeur.trim() !== "" && (
+                            <div
+                              style={{
+                                marginTop: 4,
+                                fontSize: 11,
+                                color: "var(--color-text-faint)",
+                                fontWeight: 600,
+                              }}
+                            >
+                              Sélection d’un diagnostic non requise pour finaliser
+                            </div>
+                          )}
+                        </div>
+                  
+                      </div>
                     </div>
+                  
                   </SectionCard>
                 </div>
               )}

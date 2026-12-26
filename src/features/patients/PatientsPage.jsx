@@ -5,7 +5,6 @@ import {
   CircleCheck,
   LoaderCircle,
   Plus,
-  RefreshCw,
   Search,
   Users,
   X,
@@ -215,23 +214,6 @@ export const PatientsPage = ({
     [rows],
   );
   const hauteurControle = isMobile ? 40 : 34;
-  const objet = {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "var(--spacing-1)",
-    height: "var(--btn-h-md)",
-    padding: "0 var(--spacing-3)",
-    borderRadius: "var(--radius-md)",
-    border: "1px solid var(--color-border)",
-    background: "var(--color-white)",
-    color: "var(--color-text-secondary)",
-    fontSize: "var(--text-base)",
-    fontWeight: 600,
-    fontFamily: "inherit",
-    cursor: "pointer",
-    flexShrink: 0,
-    whiteSpace: "nowrap",
-  };
   const objet2 = {
     display: "inline-flex",
     alignItems: "center",
@@ -273,9 +255,11 @@ export const PatientsPage = ({
             }}
           >
             <Avatar
-              seed={patient.avatar_seed || patient.patient_id}
+              seed={patient.patient_id}
+              name={`${patient.prenom} ${patient.nom}`}
+              src={patient.photo}
               size={isMobile ? 28 : 32}
-              bg={patient.sexe === "F" ? "fce7f3" : "dbeafe"}
+              alt={`Photo de ${patient.prenom} ${patient.nom}`}
             />
             <div
               style={{
@@ -556,19 +540,6 @@ export const PatientsPage = ({
           flexShrink: 0,
         }}
       >
-        {!isMobile && (
-          <button
-            type="button"
-            onClick={() => {
-              refetch();
-            }}
-            style={objet}
-            aria-label="Rafraîchir la liste"
-          >
-            <RefreshCw size={11} />
-            Rafraîchir
-          </button>
-        )}
         <button
           type="button"
           onClick={() => setCreationOuverte(true)}
@@ -580,7 +551,7 @@ export const PatientsPage = ({
         </button>
       </div>
     ),
-    [isMobile, refetch],
+    [isMobile],
   );
   const condition = actifRef.current && loading && rows.length === 0;
   return (

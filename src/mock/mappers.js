@@ -34,6 +34,7 @@ export function toUtilisateurApi(utilisateur) {
     email: utilisateur.email,
     nom: utilisateur.nom,
     prenom: utilisateur.prenom,
+    photo_profil: utilisateur.photo_profil ?? null,
     role: medecinByUtilisateur ? "medecin" : "assistant",
     ...(medecinByUtilisateur
       ? {
@@ -73,6 +74,7 @@ export function toPatientResume(patient) {
     telephone: patient.telephone ?? null,
     statut: patient.statut ?? "actif",
     date_creation: patient.date_creation,
+    photo: patient.photo ?? null,
   };
 }
 
@@ -148,7 +150,6 @@ export function toRdvApi(rdv) {
     patient_date_naissance: patient?.date_naissance ?? null,
     patient_sexe: patient?.sexe ?? null,
     patient_photo: patient?.photo ?? null,
-    patient_avatar_seed: patient?.avatar_seed ?? null,
     organisme_assurance: patient?.organisme_assurance ?? "non_assure",
     nom_specialite: getNomSpecialite(medecin?.specialite_id),
     medecin_nom: utilisateur?.nom ?? "",
@@ -264,6 +265,7 @@ export function toUtilisateurListe(utilisateur) {
     prenom: utilisateur.prenom,
     email: utilisateur.email,
     telephone: utilisateur.telephone ?? null,
+    photo_profil: utilisateur.photo_profil ?? null,
     role: medecin ? "medecin" : "assistant",
     statut: utilisateur.statut ?? "actif",
     date_creation: utilisateur.date_creation,

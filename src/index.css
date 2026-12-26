@@ -1974,39 +1974,37 @@
   }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
-  /* Même empilement que le mobile : marque → formulaire → comptes.
-     La liste était masquée sur tablette, elle est désormais visible
-     en pleine largeur sous le formulaire. */
+  /* Vue desktop appliquée à la tablette : même disposition en 3 colonnes
+     que >= 1024px (marque | comptes de démonstration | formulaire),
+     avec paddings resserrés et titre de marque réduit pour tenir
+     dans la largeur tablette sans déborder. Seul le mobile (< 768px)
+     reste en colonne empilée. */
   .login-shell {
-    flex-direction: column;
-    height: auto;
+    flex-direction: row;
+    height: 100vh;
     min-height: 100vh;
-    overflow: hidden auto;
-  }
-  .login-demo {
-    border-top: 1px solid var(--color-border-subtle);
-    border-right: none;
-    border-left: none;
-    min-width: auto;
-    padding: var(--spacing-7) var(--spacing-6);
-    flex: none;
-    order: 3;
-    overflow: visible;
+    overflow: hidden;
   }
   .login-brand {
-    flex: none;
-    min-width: auto;
-    min-height: auto;
-    padding: var(--spacing-7) var(--spacing-6);
-    gap: var(--spacing-5);
+    flex: 0 0 33.333%;
+    min-width: 0;
+    min-height: 100vh;
+    padding: var(--spacing-8) var(--spacing-5);
+    gap: var(--spacing-6);
+  }
+  .login-brand h1 {
+    font-size: 24px !important;
+  }
+  .login-demo {
+    flex: 0 0 33.333%;
+    min-width: 0;
+    padding: var(--spacing-6) var(--spacing-4);
+    overflow: hidden auto;
   }
   .login-form-panel {
-    min-width: auto;
-    padding: var(--spacing-8) var(--spacing-6);
-    flex: none;
-    order: 2;
-    min-height: auto;
-    align-items: flex-start;
+    min-width: 0;
+    padding: var(--spacing-6) var(--spacing-5);
+    flex: 0 0 33.333%;
   }
   .sidebar {
     border-radius: var(--radius-lg);

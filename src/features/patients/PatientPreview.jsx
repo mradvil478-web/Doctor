@@ -426,8 +426,9 @@ export const PatientPreview = ({
         patient2 ? (
           <Avatar
             seed={patient2.patient_id}
+            name={nomComplet}
+            src={patient2.photo}
             size={52}
-            bg={patient2.sexe === "F" ? "fce7f3" : "dbeafe"}
             alt={`Photo de ${nomComplet}`}
           />
         ) : undefined

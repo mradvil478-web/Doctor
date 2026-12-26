@@ -220,8 +220,9 @@ export const DemoAccounts = ({ activeEmail, onSelect }) => {
                   >
                     <Avatar
                       seed={compte.utilisateur_id}
+                      name={compte.label}
+                      src={compte.raw?.photo_profil}
                       size={30}
-                      bg={ariaSelected ? "bfdbfe" : "e0e7ff"}
                       alt={`Photo de ${compte.label}`}
                     />
                     <div className="flex-1 min-w-0">

@@ -328,8 +328,9 @@ export const UtilisateurDrawer = ({
             <>
               <Avatar
                 seed={personne2.utilisateur_id}
+                name={formatNomUtilisateur(personne2)}
+                src={personne2.photo_profil}
                 size={48}
-                bg="e0e7ff"
                 alt={formatNomUtilisateur(personne2)}
               />
               <div

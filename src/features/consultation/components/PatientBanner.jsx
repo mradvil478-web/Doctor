@@ -37,9 +37,10 @@ export const PatientBanner = ({
         }}
       >
         <Avatar
-          seed={patient.avatar_seed || patient.patient_id}
+          seed={patient.patient_id}
+          name={alt}
+          src={patient.photo}
           size={64}
-          bg={patient.sexe === "F" ? "fce7f3" : "dbeafe"}
           alt={alt}
         />
         <div

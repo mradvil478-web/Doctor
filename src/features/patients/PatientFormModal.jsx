@@ -7,24 +7,30 @@ import {
   Mail,
   MapPin,
   Phone,
-  RefreshCw,
   Save,
   UserCog,
   UserPlus,
   Users,
 } from "lucide-react";
-import { Avatar } from "../../components/ui/Avatar.jsx";
 import { Button } from "../../components/ui/Button.jsx";
+import { PhotoUpload } from "../../components/ui/PhotoUpload.jsx";
 import { DatePicker } from "../../components/ui/DatePicker.jsx";
 import { Modal } from "../../components/ui/Modal.jsx";
 import { Select } from "../../components/ui/Select.jsx";
 import { useToast } from "../../components/ui/Toast.jsx";
 import { useIsMobile } from "../../hooks/useIsMobile.js";
 import { createPatient, updatePatient } from "../../services/patientsApi.js";
-import { GROUPES_SANGUINS, RHESUS, SEXES } from "../../utils/patientDisplay.js";
+import {
+  GROUPES_SANGUINS_RHESUS,
+  SITUATIONS_FAMILIALES,
+  SEXES,
+  joindreGroupeRhesus,
+  normaliserSituationFamiliale,
+  separerGroupeRhesus,
+} from "../../utils/patientDisplay.js";
 
 const EMPTY_PATIENT_FORM = {
-  avatar_seed: "",
+  photo: "",
   nom: "",
   prenom: "",
   date_naissance: "",
@@ -51,7 +57,7 @@ function toDateInput(texte) {
 
 function patientToForm(patient) {
   return {
-    avatar_seed: patient.avatar_seed ?? "",
+    photo: patient.photo ?? "",
     nom: patient.nom ?? "",
     prenom: patient.prenom ?? "",
     date_naissance: toDateInput(patient.date_naissance),
@@ -60,7 +66,9 @@ function patientToForm(patient) {
     email: patient.email ?? "",
     adresse: patient.adresse ?? "",
     profession: patient.profession ?? "",
-    situation_familiale: patient.situation_familiale ?? "",
+    situation_familiale: normaliserSituationFamiliale(
+      patient.situation_familiale,
+    ),
     groupe_sanguin: patient.groupe_sanguin ?? "",
     rhesus: patient.rhesus ?? "",
     contact_urgence_nom: patient.contact_urgence_nom ?? "",
@@ -80,6 +88,7 @@ function patientToSummary(patient) {
     telephone: patient.telephone,
     statut: patient.statut,
     date_creation: patient.date_creation,
+    photo: patient.photo ?? null,
   };
 }
 
@@ -167,9 +176,9 @@ function formToPayload(patient) {
   if (patient.notes_administratives.trim()) {
     patient2.notes_administratives = patient.notes_administratives.trim();
   }
-  if (patient.avatar_seed) {
-    patient2.avatar_seed = patient.avatar_seed;
-  }
+  // Toujours envoyé (null si aucune photo) pour permettre de retirer
+  // une photo existante lors d'une modification.
+  patient2.photo = patient.photo || null;
   return patient2;
 }
 
@@ -281,7 +290,6 @@ export const PatientFormModal = ({
   );
   const [erreurs, setErreurs] = useState({});
   const [disableClose, setDisableClose] = useState(false);
-  const [lotAvatars, setLotAvatars] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
   useEffect(() => {
     setIsOpen(true);
@@ -380,22 +388,42 @@ export const PatientFormModal = ({
     }),
     [isMobile3],
   );
-  const options = useMemo(
-    () =>
-      GROUPES_SANGUINS.map((item) => ({
-        value: item,
-        label: item,
-      })),
-    [],
+  // Groupe sanguin + rhésus en une seule liste (« A+ », « O- »…) :
+  // la valeur affichée joint les deux champs, le choix les sépare.
+  const valeurGroupeRhesus = joindreGroupeRhesus(
+    patient2.groupe_sanguin,
+    patient2.rhesus,
   );
-  const options2 = useMemo(
-    () =>
-      RHESUS.map((item) => ({
-        value: item,
-        label: item,
-      })),
-    [],
-  );
+  const changerGroupeRhesus = useCallback((valeur) => {
+    const { groupe_sanguin, rhesus } = separerGroupeRhesus(valeur);
+    setPatient((prev) => ({
+      ...prev,
+      groupe_sanguin,
+      rhesus,
+    }));
+  }, []);
+  const optionsGroupeRhesus = useMemo(() => {
+    const base = GROUPES_SANGUINS_RHESUS.map((item) => ({
+      value: item,
+      label: item,
+    }));
+    // Ancienne valeur sans rhésus (ex. « A » seul) : la conserver visible.
+    return valeurGroupeRhesus &&
+      !GROUPES_SANGUINS_RHESUS.includes(valeurGroupeRhesus)
+      ? [{ value: valeurGroupeRhesus, label: valeurGroupeRhesus }, ...base]
+      : base;
+  }, [valeurGroupeRhesus]);
+  const optionsSituations = useMemo(() => {
+    const base = SITUATIONS_FAMILIALES.map((item) => ({
+      value: item,
+      label: item,
+    }));
+    const actuelle = patient2.situation_familiale;
+    // Valeur libre historique inconnue : la garder affichée plutôt que la perdre.
+    return actuelle && !SITUATIONS_FAMILIALES.includes(actuelle)
+      ? [...base, { value: actuelle, label: actuelle }]
+      : base;
+  }, [patient2.situation_familiale]);
   return (
     <Modal
       variant="center"
@@ -441,96 +469,23 @@ export const PatientFormModal = ({
         }}
       >
         <div>
-          <PatientFormSection>Avatar du patient</PatientFormSection>
-          <div
+          <PatientFormSection>Photo du patient</PatientFormSection>
+          <PhotoUpload
+            value={patient2.photo || ""}
+            onChange={(valeur) => changerChamp("photo", valeur || "")}
+            name={`${patient2.prenom} ${patient2.nom}`.trim()}
+            disabled={disableClose}
+          />
+          <p
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--spacing-2)",
-              flexWrap: "wrap",
-              marginBottom: "var(--spacing-2)",
+              margin: "var(--spacing-2) 0 0",
+              fontSize: "var(--text-sm)",
+              color: "var(--color-text-muted)",
             }}
           >
-            <span
-              style={{
-                fontSize: "var(--text-sm)",
-                color: "var(--color-text-muted)",
-                flex: 1,
-                minWidth: 180,
-              }}
-            >
-              Choisissez un avatar DiceBear — il s'affichera dans la journée, la
-              liste des patients et le dossier.
-            </span>
-            <button
-              type="button"
-              onClick={() => setLotAvatars((prev) => prev + 1)}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-                height: "var(--btn-h-sm, 28px)",
-                padding: "0 var(--spacing-2)",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid var(--color-border)",
-                background: "var(--color-white)",
-                color: "var(--color-text-secondary)",
-                fontFamily: "inherit",
-                fontSize: "var(--text-sm)",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
-              <RefreshCw size={12} />
-              {" Autres propositions"}
-            </button>
-          </div>
-          <div
-            style={{
-              display: "flex",
-              gap: "var(--spacing-2)",
-              flexWrap: "wrap",
-            }}
-            role="radiogroup"
-            aria-label="Choisir un avatar DiceBear"
-          >
-            {Array.from(
-              {
-                length: 8,
-              },
-              (_, index) => {
-                const seed = `${`${patient2.nom.trim() || patient?.nom || "Nouveau"}-${patient2.prenom.trim() || patient?.prenom || "Patient"}`}-${lotAvatars * 8 + index}`;
-                const ariaChecked = patient2.avatar_seed === seed;
-                return (
-                  <button
-                    key={seed}
-                    type="button"
-                    role="radio"
-                    aria-checked={ariaChecked}
-                    aria-label={`Avatar ${index + 1}`}
-                    onClick={() => changerChamp("avatar_seed", seed)}
-                    style={{
-                      padding: 3,
-                      borderRadius: "var(--radius-full)",
-                      cursor: "pointer",
-                      border: `2px solid ${ariaChecked ? "var(--color-primary)" : "var(--color-border-subtle)"}`,
-                      background: ariaChecked
-                        ? "var(--color-primary-light)"
-                        : "var(--color-white)",
-                      lineHeight: 0,
-                    }}
-                  >
-                    <Avatar
-                      seed={seed}
-                      size={44}
-                      bg={patient2.sexe === "F" ? "fce7f3" : "dbeafe"}
-                      alt=""
-                    />
-                  </button>
-                );
-              },
-            )}
-          </div>
+            La photo s'affichera dans la liste des patients, le dossier et la
+            consultation. Sans photo, les initiales du patient sont affichées.
+          </p>
         </div>
         <div>
           <PatientFormSection>Identité</PatientFormSection>
@@ -657,20 +612,17 @@ export const PatientFormModal = ({
                 style={styleChamp("profession")}
               />
             </PatientField>
-            <PatientField
+            <Select
               label="Situation familiale"
               icon={<Users size={11} />}
-            >
-              <input
-                type="text"
-                value={patient2.situation_familiale}
-                onChange={(event) =>
-                  changerChamp("situation_familiale", event.target.value)
-                }
-                style={styleChamp("situation_familiale")}
-                placeholder="Célibataire, Marié(e)…"
-              />
-            </PatientField>
+              value={patient2.situation_familiale}
+              onChange={(valeur) =>
+                changerChamp("situation_familiale", valeur)
+              }
+              options={optionsSituations}
+              placeholder="—"
+              isMobile={isMobile3}
+            />
           </div>
         </div>
         <div>
@@ -679,17 +631,9 @@ export const PatientFormModal = ({
             <Select
               label="Groupe sanguin"
               icon={<Droplet size={11} />}
-              value={patient2.groupe_sanguin}
-              onChange={(valeur) => changerChamp("groupe_sanguin", valeur)}
-              options={options}
-              placeholder="—"
-              isMobile={isMobile3}
-            />
-            <Select
-              label="Rhésus"
-              value={patient2.rhesus}
-              onChange={(valeur) => changerChamp("rhesus", valeur)}
-              options={options2}
+              value={valeurGroupeRhesus}
+              onChange={changerGroupeRhesus}
+              options={optionsGroupeRhesus}
               placeholder="—"
               isMobile={isMobile3}
             />
