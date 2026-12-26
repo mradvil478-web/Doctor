@@ -170,12 +170,6 @@ export const DemoAccounts = ({ activeEmail, onSelect }) => {
         </div>
       )}
 
-      {!chargement && !erreur && enGrille && (
-        <p className="login-demo__hint">
-          Un clic pré-remplit l'email et le mot de passe de démonstration.
-        </p>
-      )}
-
       {!chargement && !erreur && !enGrille && (
         <>
           <div className="login-demo__search">

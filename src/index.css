@@ -2102,12 +2102,6 @@
     background: var(--color-primary);
     color: var(--color-white);
   }
-  .login-demo__hint {
-    margin: 0;
-    font-size: var(--text-xs);
-    line-height: var(--leading-snug);
-    color: var(--color-text-muted);
-  }
   .login-demo__search {
     display: flex;
     align-items: center;
@@ -2243,13 +2237,6 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
-  }
-  .login-foot {
-    margin: 0;
-    font-size: var(--text-xs);
-    line-height: var(--leading-relaxed);
-    text-align: center;
-    color: var(--color-text-secondary);
   }
   .session-loader {
     justify-content: center;

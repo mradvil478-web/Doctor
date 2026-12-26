@@ -222,10 +222,6 @@ export const LoginPage = ({ onLogin }) => {
               <DemoAccounts activeEmail={email} onSelect={handleSelect} />
             </>
           )}
-          <p className="login-foot">
-            Environnement de démonstration — données simulées dans votre
-            navigateur.
-          </p>
         </div>
       </main>
     </div>
