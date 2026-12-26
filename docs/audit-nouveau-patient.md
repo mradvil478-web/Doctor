@@ -352,3 +352,56 @@ Côté interface :
 - état vide explicite : « Aucune tâche en attente — tout est à jour. »
 
 Vérifié en JSDOM sur le bundle complet : onglets `Tous 12` / `Tâches à faire 9`, bascule (9 lignes, puces et infobulles présentes), filtre « Bouzidi » (1 ligne), retour à Tous (10 lignes, aucune puce), aperçu patient ouvert depuis l'onglet Tâches, modale « Nouveau patient » intacte (8 champs), zéro erreur console. Build `index-3WbMsTG4.js`, `eslint` 0 erreur / 18 avertissements.
+
+---
+
+## 16. Onglet « Chirurgies » dans la liste des patients
+
+Troisième onglet, à la suite de **Tous** et **Tâches à faire** : **Chirurgies** (compteur réel, ici **10**). Il répond à une question que l'application ne savait pas poser : *quels patients ont été opérés, de quoi, par qui, et qui a une intervention programmée ?*
+
+### Les données manquaient
+
+Aucun module de chirurgie n'existait : ni table d'interventions, ni route, ni écran. Seuls deux antécédents `type_antecedent: "chirurgical"` et une consultation pré-opératoire traînaient dans les données, et le dossier d'audit mentionnait un module `chirurgie` fantôme. Une liste construite sur ces restes aurait affiché deux patients.
+
+Un jeu de données dédié a donc été créé : `src/data/mock/chirurgies.js`, **12 interventions** sur **11 patients** existants (10 actifs + 1 archivé, exclu de l'onglet). Le cabinet ne pratique pas la chirurgie : il assure le suivi péri-opératoire, donc chaque ligne décrit une intervention subie ou programmée ailleurs, avec chirurgien et établissement.
+
+| Champ | Exemple |
+|---|---|
+| Acte | Gastrectomie totale · Thyroïdectomie totale · Cholécystectomie coelioscopique · Phacoémulsification · Césarienne · Ostéosynthèse du col fémoral |
+| Type / voie | `programmee` / `urgente`, coelioscopie, laparotomie, cervicotomie, ambulatoire, rachianesthésie |
+| Statut | `planifiee` (4), `realisee` (7), `annulee` (1) |
+| Détails | date et heure, durée, chirurgien, établissement, classification ASA, suites (simples / compliquées), notes, motif d'annulation |
+
+Les lignes sont cohérentes avec les données déjà présentes : infection du site opératoire à J+15 après thyroïdectomie (pat-003), gastrectomie totale ASA IV programmée (pat-005), cholécystectomie dont le bilan pré-opératoire est incomplet (pat-010). Comme l'agenda et la facturation, les dates sont ramenées autour d'aujourd'hui par `decalerDateHeure` dans `src/mock/chirurgiesDb.js` — les interventions « programmées » tombent donc réellement dans les semaines à venir.
+
+### Le calcul et l'écran
+
+`src/mock/chirurgiesPatients.js` regroupe par patient : interventions triées de la plus récente à la plus ancienne, `prochaine` (la plus proche encore programmée), `dernière` (la plus récente réalisée), compteurs (réalisées / programmées / annulées) et un `detail` prêt pour l'infobulle. Le tri place d'abord les patients avec une intervention programmée (la plus proche en tête), puis les plus récemment opérés, puis l'ordre alphabétique. La route `GET /api/v1/patients/chirurgies` est déclarée avant `GET /api/v1/patients/:id`, et `getChirurgiesPatients()` alimente l'onglet.
+
+Le tableau change de colonnes avec l'onglet :
+
+| Onglet | Colonnes |
+|---|---|
+| Tous | Patient / Statut / Téléphone / Naissance / Dossier créé |
+| Tâches à faire | inchangé (puces de tâches sous le patient) |
+| Chirurgies | **Patient / Intervention / Opérations / Statut** — sur mobile : Patient / Intervention |
+
+- **Intervention** : l'acte retenu est la prochaine intervention programmée, sinon la dernière réalisée ; en dessous, date · heure · chirurgien · établissement ; les autres interventions sont résumées en « +N autres » avec la liste complète en infobulle.
+- **Opérations** : nombre d'interventions (hors annulées) et ce qu'il en reste (« 1 à venir », « 2 réalisées »).
+- **Statut** : pastille colorée — Programmée (primaire), Réalisée (succès), Annulée (neutre), et **Réalisée · suites compliquées** en rouge pour attirer l'œil ; « Réalisée · urgence » pour les gestes urgents. La ligne « N annulée(s) » apparaît sous la pastille quand c'est le cas.
+- La recherche filtre aussi sur le nom de l'acte : « gastrectomie » ne laisse que le patient concerné. Pagination propre à l'onglet, même aperçu au clic, état vide dédié.
+- Les trois cartes de statistiques (« Actifs / Mineurs / Inactifs — sur cette page ») décrivent désormais la liste réellement affichée et non plus seulement celle de l'onglet Tous.
+
+### Vérifications
+
+JSDOM sur le bundle complet, bureau puis mobile (390 px) :
+
+- onglets `Tous 12` / `Tâches à faire 9` / `Chirurgies 10`, ordre conservé ;
+- onglet Chirurgies : 10 lignes, colonnes Patient / Intervention / Opérations / Statut, pastilles `Réalisée`, `Programmée`, `Réalisée · urgence`, `Réalisée · suites compliquées` ;
+- infobulles complètes (« Thyroïdectomie totale — 07/12/2026 · Dr Karim Belhadj (CHU Sétif — Bloc B) · Réalisée · ASA II · Suites compliquées … ») ;
+- filtre « gastrectomie » → 1 ligne ; retour à Tous → 5 colonnes d'origine, 10 lignes ; onglet Tâches toujours à 9 lignes ;
+- mobile : Chirurgies → colonnes Patient / Intervention, 10 lignes ; zéro erreur console.
+
+Build `index-qekwEEAb.js`, `eslint` 0 erreur / 18 avertissements.
+
+Suite possible, non faite ici : afficher les interventions dans le dossier patient (bloc « Interventions chirurgicales » à côté des antécédents), via `GET /api/v1/patients/:id/chirurgies`.

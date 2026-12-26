@@ -67,6 +67,14 @@ export async function getTachesPatients() {
   return apiFetch("/api/v1/patients/taches");
 }
 
+/**
+ * Patients opérés (ou en attente d'intervention) : interventions, chirurgien,
+ * établissement et statut de chaque geste.
+ */
+export async function getChirurgiesPatients() {
+  return apiFetch("/api/v1/patients/chirurgies");
+}
+
 export async function getPatient(valeur) {
   return apiFetch(`/api/v1/patients/${valeur}`);
 }

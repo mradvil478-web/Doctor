@@ -6,6 +6,7 @@ import {
   ClipboardList,
   LoaderCircle,
   Plus,
+  Scissors,
   Search,
   Users,
   X,
@@ -26,6 +27,7 @@ import {
 } from "./PatientPreview.jsx";
 import { useIsMobile } from "../../hooks/useIsMobile.js";
 import {
+  getChirurgiesPatients,
   getPatient,
   getTachesPatients,
   searchPatients,
@@ -169,6 +171,62 @@ const TachesDuPatient = ({ taches, isMobile, maxVisibles = 2 }) => {
   );
 };
 
+const COULEURS_CHIRURGIE = {
+  planifiee: {
+    bg: "var(--color-primary-light)",
+    border: "var(--color-primary-mid)",
+    color: "var(--color-primary-dark)",
+  },
+  realisee: {
+    bg: "var(--color-success-bg)",
+    border: "var(--color-success-border)",
+    color: "var(--color-success-dark)",
+  },
+  annulee: {
+    bg: "var(--color-surface)",
+    border: "var(--color-border)",
+    color: "var(--color-text-muted)",
+  },
+};
+
+const BadgeChirurgie = ({ intervention }) => {
+  if (!intervention) {
+    return <span style={{ color: "var(--color-text-muted)" }}>—</span>;
+  }
+  const compliquee = intervention.suites === "compliquees";
+  const couleur = compliquee
+    ? {
+        bg: "var(--color-danger-bg)",
+        border: "var(--color-danger-border)",
+        color: "var(--color-danger)",
+      }
+    : (COULEURS_CHIRURGIE[intervention.statut] ?? COULEURS_CHIRURGIE.annulee);
+  return (
+    <span
+      title={intervention.detail}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 4,
+        padding: "1px 8px",
+        borderRadius: "var(--radius-full)",
+        border: `1px solid ${couleur.border}`,
+        background: couleur.bg,
+        color: couleur.color,
+        fontSize: 11,
+        fontWeight: 700,
+        lineHeight: 1.6,
+        whiteSpace: "nowrap",
+        cursor: "default",
+      }}
+    >
+      {intervention.statut_label}
+      {intervention.type_intervention === "urgente" ? " · urgence" : ""}
+      {compliquee ? " · suites compliquées" : ""}
+    </span>
+  );
+};
+
 const PATIENTS_PAGE_SIZE = 10;
 
 export const PatientsPage = ({
@@ -186,6 +244,10 @@ export const PatientsPage = ({
   const [chargementTaches, setChargementTaches] = useState(false);
   const [erreurTaches, setErreurTaches] = useState(null);
   const [pageTaches, setPageTaches] = useState(1);
+  const [chirurgiesPatients, setChirurgiesPatients] = useState(null);
+  const [chargementChirurgies, setChargementChirurgies] = useState(false);
+  const [erreurChirurgies, setErreurChirurgies] = useState(null);
+  const [pageChirurgies, setPageChirurgies] = useState(1);
   const [patientId, setPatientId] = useState(null);
   const [isOpen, setIsOpen] = useState(false);
   const [creationOuverte, setCreationOuverte] = useState(false);
@@ -234,6 +296,26 @@ export const PatientsPage = ({
       chargerTaches();
     }
   }, [tachesPatients, chargementTaches, chargerTaches]);
+  const chargerChirurgies = useCallback(async () => {
+    setChargementChirurgies(true);
+    setErreurChirurgies(null);
+    try {
+      const resultat = await getChirurgiesPatients();
+      setChirurgiesPatients(resultat);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Erreur de chargement";
+      setErreurChirurgies(message);
+      toast.error("Chirurgies", message);
+    } finally {
+      setChargementChirurgies(false);
+    }
+  }, [toast]);
+  useEffect(() => {
+    if (chirurgiesPatients === null && !chargementChirurgies) {
+      chargerChirurgies();
+    }
+  }, [chirurgiesPatients, chargementChirurgies, chargerChirurgies]);
   useEffect(() => {
     if (!editRequestPatientId) {
       return;
@@ -298,22 +380,6 @@ export const PatientsPage = ({
   const handleUpdated = useCallback(() => {
     refetch();
   }, [refetch]);
-  const statistiques = useMemo(
-    () => ({
-      actifs: rows.filter((row) => row.statut === "actif").length,
-      mineurs: rows.filter((row) => estPatientMineur(row.date_naissance))
-        .length,
-      inactifs: rows.filter(
-        (row) => row.statut === "archive" || row.statut === "decede",
-      ).length,
-      archives: rows.filter((row) => row.statut === "archive").length,
-      decedes: rows.filter((row) => row.statut === "decede").length,
-      nouveauxNes: rows.filter(
-        (row) => getTrancheAge(row.date_naissance) === "nouveau-ne",
-      ).length,
-    }),
-    [rows],
-  );
   const tachesParPatient = useMemo(() => {
     const map = new Map();
     for (const ligne of tachesPatients?.patients ?? []) {
@@ -346,6 +412,79 @@ export const PatientsPage = ({
     const debut = (pageTaches - 1) * PATIENTS_PAGE_SIZE;
     return listeTaches.slice(debut, debut + PATIENTS_PAGE_SIZE);
   }, [listeTaches, pageTaches]);
+  const listeChirurgies = useMemo(() => {
+    const base = chirurgiesPatients?.patients ?? [];
+    const terme = recherche2.trim().toLowerCase();
+    if (terme.length < 2) {
+      return base;
+    }
+    return base.filter((ligne) =>
+      `${ligne.nom} ${ligne.prenom} ${ligne.numero_dossier} ${ligne.interventions
+        .map((intervention) => intervention.acte)
+        .join(" ")}`
+        .toLowerCase()
+        .includes(terme),
+    );
+  }, [chirurgiesPatients, recherche2]);
+  const nbPagesChirurgies = Math.max(
+    1,
+    Math.ceil(listeChirurgies.length / PATIENTS_PAGE_SIZE),
+  );
+  useEffect(() => {
+    if (pageChirurgies > nbPagesChirurgies) {
+      setPageChirurgies(nbPagesChirurgies);
+    }
+  }, [pageChirurgies, nbPagesChirurgies]);
+  const chirurgiesPage = useMemo(() => {
+    const debut = (pageChirurgies - 1) * PATIENTS_PAGE_SIZE;
+    return listeChirurgies.slice(debut, debut + PATIENTS_PAGE_SIZE);
+  }, [listeChirurgies, pageChirurgies]);
+  // Le tableau affiche une liste différente selon l'onglet actif, chacune avec
+  // sa pagination, son chargement et son message vide.
+  const vue =
+    onglet === "chirurgies"
+      ? {
+          data: chirurgiesPage,
+          loading: chargementChirurgies,
+          page: pageChirurgies,
+          onPageChange: setPageChirurgies,
+          totalRows: listeChirurgies.length,
+          emptyMessage: "Aucune intervention chirurgicale enregistrée.",
+        }
+      : onglet === "taches"
+        ? {
+            data: tachesPage,
+            loading: chargementTaches,
+            page: pageTaches,
+            onPageChange: setPageTaches,
+            totalRows: listeTaches.length,
+            emptyMessage: "Aucune tâche en attente — tout est à jour.",
+          }
+        : {
+            data: rows,
+            loading,
+            page,
+            onPageChange: setPage,
+            totalRows: rows.length,
+            emptyMessage: "Aucun patient enregistré.",
+          };
+  const statistiques = useMemo(
+    () => ({
+      actifs: vue.data.filter((row) => row.statut === "actif").length,
+      mineurs: vue.data.filter((row) => estPatientMineur(row.date_naissance))
+        .length,
+      inactifs: vue.data.filter(
+        (row) => row.statut === "archive" || row.statut === "decede",
+      ).length,
+      archives: vue.data.filter((row) => row.statut === "archive").length,
+      decedes: vue.data.filter((row) => row.statut === "decede").length,
+      nouveauxNes: vue.data.filter(
+        (row) => getTrancheAge(row.date_naissance) === "nouveau-ne",
+      ).length,
+    }),
+    [vue.data],
+  );
+
   const hauteurControle = isMobile ? 40 : 34;
   const objet2 = {
     display: "inline-flex",
@@ -541,6 +680,153 @@ export const PatientsPage = ({
       sortAccessor: (valeur) => valeur.statut,
       cell: (valeur) => <PreviewStatutBadge statut={valeur.statut} />,
     };
+    const colonneIntervention = {
+      id: "intervention",
+      header: "Intervention",
+      minWidth: isMobile ? 190 : 280,
+      sortAccessor: (ligne) =>
+        ligne.prochaine?.date_intervention ??
+        ligne.derniere?.date_intervention ??
+        "",
+      cell: (ligne) => {
+        const focus =
+          ligne.prochaine ?? ligne.derniere ?? ligne.interventions[0] ?? null;
+        if (!focus) {
+          return "—";
+        }
+        const autres = ligne.interventions.filter(
+          (intervention) => intervention.chirurgie_id !== focus.chirurgie_id,
+        );
+        return (
+          <div style={{ minWidth: 0 }}>
+            <div
+              title={focus.detail}
+              style={{
+                fontSize: "var(--text-sm)",
+                fontWeight: 600,
+                color: "var(--color-text)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                cursor: "default",
+              }}
+            >
+              {focus.acte}
+            </div>
+            <div
+              title={focus.detail}
+              style={{
+                fontSize: "var(--text-xs)",
+                color: "var(--color-text-muted)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {formatDate(focus.date_intervention)}
+              {focus.heure ? ` · ${focus.heure}` : ""} · {focus.chirurgien}
+              {isMobile ? "" : ` · ${focus.etablissement}`}
+            </div>
+            {autres.length > 0 && !isMobile && (
+              <span
+                title={autres
+                  .map((intervention) => intervention.detail)
+                  .join("\n")}
+                style={{
+                  display: "inline-block",
+                  marginTop: 3,
+                  padding: "0 6px",
+                  borderRadius: "var(--radius-full)",
+                  border: "1px solid var(--color-border)",
+                  background: "var(--color-surface)",
+                  color: "var(--color-text-muted)",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  lineHeight: 1.6,
+                  cursor: "default",
+                }}
+              >
+                +{autres.length} autre{autres.length > 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
+        );
+      },
+    };
+    const colonneOperations = {
+      id: "operations",
+      header: "Opérations",
+      minWidth: 90,
+      sortAccessor: (ligne) => ligne.nb_interventions,
+      cell: (ligne) => (
+        <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+          <span
+            title={ligne.interventions
+              .map((intervention) => intervention.detail)
+              .join("\n")}
+            style={{
+              fontSize: "var(--text-sm)",
+              fontWeight: 600,
+              color: "var(--color-text)",
+              cursor: "default",
+            }}
+          >
+            {ligne.nb_interventions}
+          </span>
+          <span
+            style={{
+              fontSize: "var(--text-xs)",
+              color: "var(--color-text-muted)",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {ligne.nb_planifiees > 0
+              ? `${ligne.nb_planifiees} à venir`
+              : `${ligne.nb_realisees} réalisée${ligne.nb_realisees > 1 ? "s" : ""}`}
+          </span>
+        </div>
+      ),
+    };
+    const colonneStatutChirurgie = {
+      id: "statut-chirurgie",
+      header: "Statut",
+      minWidth: 130,
+      sortAccessor: (ligne) => ligne.prochaine?.date_intervention ?? "z",
+      cell: (ligne) => {
+        const focus =
+          ligne.prochaine ?? ligne.derniere ?? ligne.interventions[0] ?? null;
+        return (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-start",
+              gap: 3,
+            }}
+          >
+            <BadgeChirurgie intervention={focus} />
+            {ligne.nb_annulees > 0 && (
+              <span
+                title="Intervention(s) annulée(s) — voir le détail dans la colonne Intervention"
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: "var(--color-text-muted)",
+                  cursor: "default",
+                }}
+              >
+                {ligne.nb_annulees} annulée{ligne.nb_annulees > 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
+        );
+      },
+    };
+    if (onglet === "chirurgies") {
+      return isMobile
+        ? [objet, colonneIntervention]
+        : [objet, colonneIntervention, colonneOperations, colonneStatutChirurgie];
+    }
     return isMobile
       ? [objet, objet2]
       : [
@@ -781,6 +1067,9 @@ export const PatientsPage = ({
       {onglet === "taches" && erreurTaches && (
         <PreviewError message={erreurTaches} onRetry={chargerTaches} />
       )}
+      {onglet === "chirurgies" && erreurChirurgies && (
+        <PreviewError message={erreurChirurgies} onRetry={chargerChirurgies} />
+      )}
       <Tabs
         tabs={[
           {
@@ -795,12 +1084,19 @@ export const PatientsPage = ({
             icon: ClipboardList,
             count: tachesPatients?.patients.length,
           },
+          {
+            id: "chirurgies",
+            label: "Chirurgies",
+            icon: Scissors,
+            count: chirurgiesPatients?.patients.length,
+          },
         ]}
         activeId={onglet}
         onChange={(id) => {
           setOnglet(id);
           setPage(1);
           setPageTaches(1);
+          setPageChirurgies(1);
         }}
         variant="folder"
         padded={!isMobile}
@@ -813,7 +1109,7 @@ export const PatientsPage = ({
           overflow: "hidden",
         }}
       >
-        {condition || (onglet === "taches" && chargementTaches) ? (
+        {condition || vue.loading ? (
           <SkeletonTable
             rows={isMobile ? 5 : 8}
             columns={isMobile ? 2 : 5}
@@ -824,14 +1120,14 @@ export const PatientsPage = ({
           />
         ) : (
           <DataTable
-            data={onglet === "taches" ? tachesPage : rows}
+            data={vue.data}
             columns={columns}
             rowKey={(patient) => patient.patient_id}
             bordered
             hover
             striped={false}
             dense={isMobile}
-            loading={onglet === "taches" ? chargementTaches : loading}
+            loading={vue.loading}
             searchable={false}
             toolbarLeft={toolbarLeft}
             toolbarRight={toolbarRight}
@@ -839,21 +1135,13 @@ export const PatientsPage = ({
             defaultSortColumnId="patient"
             defaultSortDirection="asc"
             paginated
-            page={onglet === "taches" ? pageTaches : page}
-            onPageChange={
-              onglet === "taches" ? setPageTaches : setPage
-            }
+            page={vue.page}
+            onPageChange={vue.onPageChange}
             pageSize={PATIENTS_PAGE_SIZE}
             pageSizeOptions={[10, 20, 50]}
-            totalRows={
-              onglet === "taches" ? listeTaches.length : rows.length
-            }
+            totalRows={vue.totalRows}
             showFooter
-            emptyMessage={
-              onglet === "taches"
-                ? "Aucune tâche en attente — tout est à jour."
-                : "Aucun patient enregistré."
-            }
+            emptyMessage={vue.emptyMessage}
             emptyFilterMessage="Aucun résultat."
             onRowClick={(patient) => ouvrirApercu(patient.patient_id)}
           />
