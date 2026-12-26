@@ -27,8 +27,7 @@ import { useIsMobile } from "../../hooks/useIsMobile.js";
 import { getPatient, searchPatients } from "../../services/patientsApi.js";
 import {
   TRANCHES_AGE,
-  formatAge,
-  formatNaissance,
+  decrireIdentitePatient,
   getTrancheAge,
 } from "../../utils/age.js";
 import { formatDate } from "../../utils/patientDisplay.js";
@@ -185,12 +184,9 @@ export const PatientsPage = ({
   const handleClose2 = useCallback(() => {
     setPatient(null);
   }, []);
-  const handleUpdated = useCallback(
-    (valeur) => {
-      refetch();
-    },
-    [refetch],
-  );
+  const handleUpdated = useCallback(() => {
+    refetch();
+  }, [refetch]);
   const statistiques = useMemo(
     () => ({
       actifs: rows.filter((row) => row.statut === "actif").length,
@@ -236,8 +232,7 @@ export const PatientsPage = ({
         const item = TRANCHES_AGE[trancheAge];
         const content = `${patient.nom} ${patient.prenom}`.trim();
         const resultat = estPatientMineur(patient.date_naissance);
-        const resultat2 = formatAge(patient.date_naissance);
-        const content2 = formatNaissance(patient.date_naissance);
+        const identite = decrireIdentitePatient(patient);
         const estNouveauNe = trancheAge === "nouveau-ne";
         return (
           <div
@@ -295,8 +290,8 @@ export const PatientsPage = ({
                   <span
                     aria-label={
                       estNouveauNe
-                        ? `Nouveau-né · ${content2}`
-                        : `Patient mineur · ${content2}`
+                        ? `Nouveau-né · ${identite.detail}`
+                        : `Patient mineur · ${identite.detail}`
                     }
                     style={{
                       display: "inline-flex",
@@ -349,7 +344,7 @@ export const PatientsPage = ({
                       fontWeight: item.label ? 700 : 400,
                     }}
                   >
-                    {resultat2}
+                    {identite.resume}
                   </span>
                 ) : (
                   <>
@@ -362,7 +357,7 @@ export const PatientsPage = ({
                     </span>
                     {" · "}
                     <Tooltip
-                      content={content2}
+                      content={identite.detail}
                       placement="bottom"
                       delay={400}
                       disabled={isMobile}
@@ -378,11 +373,9 @@ export const PatientsPage = ({
                           textUnderlineOffset: 2,
                         }}
                       >
-                        {resultat2}
-                        {item.label ? ` · ${item.label}` : ""}
+                        {identite.resume}
                       </span>
                     </Tooltip>
-                    {` · ${patient.sexe === "M" ? "Homme" : "Femme"}`}
                   </>
                 )}
               </div>

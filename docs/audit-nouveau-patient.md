@@ -305,3 +305,19 @@ Le formulaire compte désormais **7 champs de saisie + le sexe (boutons radio) +
 Nom, Prénom, Date de naissance, Sexe, Téléphone, Email, Adresse, Notes.
 
 Comme au §12, rien n'est perdu côté données : `groupe_sanguin`, `rhesus` et `situation_familiale` restent dans le modèle et dans le dossier patient ; ils ne sont plus envoyés (PATCH), donc les valeurs existantes sont conservées. Les listes d'options dédiées, le séparateur groupe/rhésus et leurs imports ont été supprimés du composant, et `Select` n'y est plus utilisé.
+
+---
+
+## 14. Ligne d'identité du patient (« Homme · 3 semaines 5 jours · Nouveau-né »)
+
+La même phrase était reconstruite à la main dans **cinq** endroits (liste des patients, aperçu, en-tête du dossier ×2, bandeau de consultation), avec trois défauts :
+
+| Défaut | Avant | Après |
+|---|---|---|
+| Terme adulte pour un nouveau-né | « **Homme** · 3 semaines 5 jours » pour 26 jours | « **Garçon** · Nouveau-né · 26 j » ; « Fille / Garçon » avant 18 ans, « Femme / Homme » ensuite |
+| Redondance | « 3 semaines 5 jours **· Nouveau-né** » dit deux fois la même chose | La catégorie et l'âge précis sont combinés : « Nouveau-né · 26 j », « Nourrisson · 7 mois », « Mineur · 12 ans et 2 mois », « Homme · 34 ans », « Femme · Senior · 72 ans » |
+| Accord et lisibilité | « né le » pour une fille ; « 3 semaines 5 jours » sans conjonction | « née le » / « né le » / « naissance le » selon le sexe ; « 3 semaines **et** 5 jours », « 1 an **et** 2 mois » |
+
+Une seule fonction fait désormais foi : `decrireIdentitePatient(patient)` dans `src/utils/age.js`, qui renvoie `resume` (puce compacte) et `detail` (infobulle : « Garçon · 3 semaines et 5 jours · né le 30/11/2026 »). Cas couverts : né aujourd'hui (« Fille · Née aujourd'hui »), date future (« À naître », sans sexe), sexe inconnu (segment omis), moins de 28 jours comptés en jours, mineurs avec les mois.
+
+`formatAge` renvoie maintenant « Aujourd'hui » au lieu de « Né aujourd'hui » (l'âge ne connaît pas le sexe) et `formatNaissance(texte, sexe)` gère l'accord.

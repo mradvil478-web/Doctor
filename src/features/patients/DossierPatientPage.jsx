@@ -42,6 +42,7 @@ import { getRdvsPatient } from "../../services/agendaApi.js";
 import {
   TRANCHES_AGE,
   formatAge,
+  decrireIdentitePatient,
   getAgeEnAnnees,
   getTrancheAge,
 } from "../../utils/age.js";
@@ -252,7 +253,13 @@ const ProfilTab = ({ p: patient }) => (
   >
     <div>
       <DossierInfoRow
-        label="Né(e) le"
+        label={
+          patient.sexe === "F"
+            ? "Née le"
+            : patient.sexe === "M"
+              ? "Né le"
+              : "Naissance le"
+        }
         value={`${formatDate(patient.date_naissance)} (${formatAge(patient.date_naissance)})`}
         icon={<Calendar size={13} />}
       />
@@ -732,6 +739,9 @@ export const DossierPatientPage = ({
   const dossier2 = dossier;
   const patientNom = dossier2 ? `${dossier2.nom} ${dossier2.prenom}` : "";
   const resultat = dossier2 ? formatAge(dossier2.date_naissance) : "";
+  const identitePatient = dossier2
+    ? decrireIdentitePatient(dossier2)
+    : { resume: "", detail: "" };
   const trancheAge = dossier2
     ? getTrancheAge(dossier2.date_naissance)
     : "adulte";
@@ -1031,10 +1041,9 @@ export const DossierPatientPage = ({
                     bg={item.bg}
                     border={item.border}
                   >
-                    {dossier2.sexe === "F" ? "Femme" : "Homme"}
-                    {" · "}
-                    {resultat}
-                    {item.label && ` · ${item.label}`}
+                    <span title={identitePatient.detail}>
+                      {identitePatient.resume}
+                    </span>
                   </DossierBadge>
                 </div>
                 {condition && (
@@ -1266,10 +1275,9 @@ export const DossierPatientPage = ({
                       bg={item.bg}
                       border={item.border}
                     >
-                      {dossier2.sexe === "F" ? "Femme" : "Homme"}
-                      {" · "}
-                      {resultat}
-                      {item.label && ` · ${item.label}`}
+                      <span title={identitePatient.detail}>
+                        {identitePatient.resume}
+                      </span>
                     </DossierBadge>
                   </div>
                   {condition && (
