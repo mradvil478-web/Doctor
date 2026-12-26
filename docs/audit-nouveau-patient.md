@@ -282,3 +282,16 @@ Les trois lots ont été appliqués. Mesures refaites avec le même protocole (m
 Vérifications automatisées passées : `npm run build` (CSS 69,5 kB, JS 1 094,87 kB + référentiel à la demande), `npx eslint src` (0 erreur, 18 avertissements préexistants), parcours complet connexion → liste patients → modale (0 erreur runtime, 0 champ sans nom), et scénarios de la modale (validation, doublon, garde-fou, enregistrement).
 
 Reste hors périmètre de cette passe (voir §4, NP-18) : médecin traitant et organisme d'assurance ne sont toujours pas demandés à la création ; le serveur mock continue d'accepter toute charge utile.
+
+---
+
+## 12. Retrait demandé après la passe
+
+Deux éléments ont été retirés du formulaire à la demande du produit :
+
+- le champ **Profession** ;
+- la section **Contact d'urgence** en entier (titre, sous-titre « Facultatif — une personne à joindre en cas de besoin », *Nom du contact* et *Téléphone du contact*).
+
+Le formulaire compte désormais **9 champs** — Nom, Prénom, Date de naissance, Sexe, Groupe sanguin, Situation familiale, Téléphone, Email, Adresse, Notes (plus la photo) — répartis en 3 sections : Identité / Coordonnées / Notes administratives.
+
+Aucune donnée n'est perdue : `profession`, `contact_urgence_nom` et `contact_urgence_telephone` restent dans le modèle et dans le dossier patient (qui les affiche toujours) ; l'enregistrement utilisant `PATCH`, les valeurs existantes ne sont ni envoyées ni écrasées. Le retrait est en outre répercuté dans l'état initial, le mapping patient → formulaire, les règles de validation, l'ordre de focus et la charge utile.

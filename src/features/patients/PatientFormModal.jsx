@@ -7,7 +7,6 @@ import {
   useState,
 } from "react";
 import {
-  Building2,
   CircleAlert,
   Droplet,
   FileText,
@@ -53,12 +52,9 @@ const EMPTY_PATIENT_FORM = {
   telephone: "",
   email: "",
   adresse: "",
-  profession: "",
   situation_familiale: "",
   groupe_sanguin: "",
   rhesus: "",
-  contact_urgence_nom: "",
-  contact_urgence_telephone: "",
   notes_administratives: "",
 };
 
@@ -70,7 +66,6 @@ const ORDRE_CHAMPS = [
   "sexe",
   "telephone",
   "email",
-  "contact_urgence_telephone",
   "notes_administratives",
 ];
 
@@ -81,7 +76,6 @@ const LABELS_CHAMPS = {
   sexe: "Sexe",
   telephone: "Téléphone",
   email: "Email",
-  contact_urgence_telephone: "Téléphone du contact",
   notes_administratives: "Notes",
 };
 
@@ -128,14 +122,11 @@ function patientToForm(patient) {
     telephone: patient.telephone ?? "",
     email: patient.email ?? "",
     adresse: patient.adresse ?? "",
-    profession: patient.profession ?? "",
     situation_familiale: normaliserSituationFamiliale(
       patient.situation_familiale,
     ),
     groupe_sanguin: patient.groupe_sanguin ?? "",
     rhesus: patient.rhesus ?? "",
-    contact_urgence_nom: patient.contact_urgence_nom ?? "",
-    contact_urgence_telephone: patient.contact_urgence_telephone ?? "",
     notes_administratives: patient.notes_administratives ?? "",
   };
 }
@@ -206,14 +197,6 @@ function validerChamp(nom, valeurs) {
         return "Numéro invalide — 10 chiffres attendus, ex. 0555 12 34 56.";
       }
       return null;
-    case "contact_urgence_telephone":
-      if (!valeur) {
-        return null;
-      }
-      if (chiffres(valeur).length < 8 || chiffres(valeur).length > 15) {
-        return "Numéro invalide — 10 chiffres attendus.";
-      }
-      return null;
     case "email":
       if (!valeur) {
         return null;
@@ -250,12 +233,9 @@ function formToPayload(patient) {
     "telephone",
     "email",
     "adresse",
-    "profession",
     "situation_familiale",
     "groupe_sanguin",
     "rhesus",
-    "contact_urgence_nom",
-    "contact_urgence_telephone",
     "notes_administratives",
   ];
   for (const cle of optionnels) {
@@ -1170,70 +1150,6 @@ export const PatientFormModal = ({
                       changerChamp("adresse", event.target.value)
                     }
                     placeholder="Rue, quartier, ville, wilaya"
-                  />
-                )}
-              </PatientField>
-              <PatientField
-                id="profession"
-                label="Profession"
-                icon={<Building2 size={11} />}
-              >
-                {(accessibilite) => (
-                  <input
-                    {...accessibilite}
-                    type="text"
-                    autoComplete="organization-title"
-                    value={valeurs.profession}
-                    onChange={(event) =>
-                      changerChamp("profession", event.target.value)
-                    }
-                  />
-                )}
-              </PatientField>
-            </div>
-          </PatientFormSection>
-
-          <PatientFormSection
-            title="Contact d'urgence"
-            description="Facultatif — une personne à joindre en cas de besoin."
-          >
-            <div style={grilleStyle}>
-              <PatientField id="contact_urgence_nom" label="Nom du contact">
-                {(accessibilite) => (
-                  <input
-                    {...accessibilite}
-                    type="text"
-                    autoComplete="name"
-                    value={valeurs.contact_urgence_nom}
-                    onChange={(event) =>
-                      changerChamp("contact_urgence_nom", event.target.value)
-                    }
-                  />
-                )}
-              </PatientField>
-              <PatientField
-                id="contact_urgence_telephone"
-                label="Téléphone du contact"
-                icon={<Phone size={11} />}
-                error={
-                  touched.contact_urgence_telephone
-                    ? erreurs.contact_urgence_telephone
-                    : undefined
-                }
-              >
-                {(accessibilite) => (
-                  <input
-                    {...accessibilite}
-                    type="tel"
-                    autoComplete="tel"
-                    value={valeurs.contact_urgence_telephone}
-                    onChange={(event) =>
-                      changerChamp(
-                        "contact_urgence_telephone",
-                        event.target.value,
-                      )
-                    }
-                    onBlur={() => verifierChamp("contact_urgence_telephone")}
                   />
                 )}
               </PatientField>
