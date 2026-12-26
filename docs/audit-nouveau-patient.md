@@ -1,0 +1,254 @@
+# Audit UI / UX — « Nouveau patient »
+
+**Écran audité :** modale de création de dossier patient (`PatientFormModal`, mode `create`)
+**Déclencheur :** bouton « Nouveau patient » de la liste patients
+**Date :** 26/12/2025 · **Portée :** structure, accessibilité, cohérence design system, efficacité de saisie, intégrité des données, mobile
+
+---
+
+## 1. Verdict
+
+| Dimension | Note | Résumé |
+|---|---|---|
+| Accessibilité (WCAG 2.2 AA) | **2 / 10** | 9 contrôles sur 18 sans nom accessible, 0 `aria-invalid`, 0 `aria-describedby`, aucun focus visible sur 2 composants, pas de piège de focus |
+| Cohérence design system | **4 / 10** | 3 styles de labels, 2 hauteurs de champs, rayon qui change au focus |
+| Efficacité de saisie | **3 / 10** | date de naissance ≈ 744 clics pour un patient de 60 ans, 0 `autocomplete`, pas de raccourci |
+| Prévention d'erreur / intégrité | **4 / 10** | aucune détection de doublon, sexe présélectionné, fermeture destructive |
+| Hiérarchie & clarté | **6 / 10** | découpage en sections lisible, mais 6 sections pour 13 champs et la photo en tête |
+| Mobile | **4 / 10** | 1 colonne correcte, mais champs texte à 34 px et clavier ouvert d'office |
+
+**En une phrase :** la modale est propre visuellement et bien découpée, mais elle est **inutilisable au clavier et au lecteur d'écran**, lente pour la saisie d'une date de naissance, et elle perd la saisie en cours sur un clic à côté.
+
+---
+
+## 2. Méthode
+
+1. Lecture statique de `PatientFormModal.jsx` (693 l.) et des composants `Modal`, `DatePicker`, `Select`, `PhotoUpload`, `Toast`, plus `mock/handlers/patients.js` et `PatientsPage.jsx`.
+2. **Instrumentation du DOM réel** : la modale a été montée dans un DOM navigateur (JSDOM, build de développement) puis interrogée — décompte des contrôles, noms accessibles, attributs ARIA, hauteurs effectives, grille mobile.
+3. **Contrastes calculés** selon la formule WCAG 2.x à partir des tokens de `src/index.css`.
+4. Aucune capture d'écran (pas de navigateur headless disponible dans l'environnement) : les mesures visuelles sont déduites des styles calculés et des tokens.
+
+Chiffres mesurés sur le rendu réel, pas estimés :
+
+```
+contrôles               : 18
+sans nom accessible      : 9   (les 8 inputs + le textarea)
+labels                   : 13
+label[for]               : 0
+required / aria-required : 1   (seul le DatePicker)
+aria-invalid             : 0
+aria-describedby         : 0
+autocomplete             : 0
+aria-pressed (sexe)      : 0
+dialog aria-modal        : true   aria-label="Nouveau patient"   aria-labelledby: false
+focus initial            : input « Nom » (autoFocus)
+```
+
+---
+
+## 3. Constats bloquants (S0)
+
+### NP-01 · Aucun champ n'a de nom accessible — **WCAG 1.3.1 / 3.3.2 / 4.1.2**
+
+`PatientField` (`PatientFormModal.jsx:217-259`) rend un `<label>` **sans `htmlFor`**, et les champs n'ont **ni `id` ni `aria-label`** :
+
+```jsx
+<label style={fieldLabelStyle}>…</label>   {/* pas de htmlFor */}
+<input … placeholder="Benali" />          {/* pas de id   */}
+```
+
+Mesuré : **13 `<label>`, 0 `label[for]`, 9 contrôles sur 18 sans nom accessible.**
+Conséquence : VoiceOver / NVDA annoncent « zone de texte, vide » — un utilisateur non-voyant ne peut pas remplir le dossier. Le clic sur le libellé ne place pas non plus le curseur (perte de cible pour tous).
+
+**Correctif :** générer un `id` stable (`useId`), le passer à `<label htmlFor>` et au champ ; au minimum `aria-label` sur chaque champ. Idem dans `Select` et `DatePicker`, dont le `<label>` n'est pas associé au trigger.
+
+### NP-02 · Focus invisible sur la date et les listes déroulantes — **WCAG 2.4.7 / 2.4.11**
+
+`Select.jsx:53` et `DatePicker.jsx:161` :
+
+```css
+.ds-trigger:focus { outline: none !important; box-shadow: none !important;
+                    border-color: var(--color-border) !important; }
+```
+
+Le focus est **activement supprimé** (avec `!important`, donc non contournable). Un utilisateur clavier ne voit pas où il est sur 2 des 13 champs.
+
+Et pour les champs texte, l'indicateur existe mais mesure **1.34:1** (`--shadow-focus: 0 0 0 3px #06838f38` composé sur blanc = `#c8e4e6`), très en dessous du 3:1 exigé : en pratique, le focus est quasi invisible partout dans le formulaire.
+
+**Correctif :** un seul langage de focus — `outline: 2px solid var(--color-primary); outline-offset: 2px` (déjà la règle globale `index.css:659`) ; supprimer les `!important` des triggers. Voir aussi NP-12.
+
+### NP-03 · Fermeture destructive et piège de focus absent
+
+- `Modal` ferme sur `Échap` et sur clic hors panneau (`closeOnBackdrop`/`closeOnEscape` par défaut), et `PatientFormModal` n'intercepte pas la fermeture (`handleClick`, l. 302).
+- Avec 13 champs remplis, **un clic à côté = tout est perdu, sans confirmation.** Le seul garde-fou (`disableClose`) protège l'enregistrement en cours, pas la saisie.
+- Le dialogue a `role="dialog"` + `aria-modal="true"` mais **aucun piège de focus** : `Tab` depuis le dernier bouton repart dans la page derrière la modale ; à la fermeture, le focus n'est pas rendu au bouton d'origine.
+
+**Correctif :** `ConfirmDialog` existe déjà dans le repo (`components/ui/ConfirmDialog.jsx`) — l'utiliser si `dirty` ; implémenter `focus trap` + focus initial sur le titre + restitution du focus.
+
+---
+
+## 4. Constats majeurs (S1)
+
+| ID | Constat | Preuve |
+|---|---|---|
+| **NP-04** | **Date de naissance impraticable.** Aucun champ de saisie manuelle (`<input>` absent du composant), aucune navigation par année/mois : seuls ‹ › changement de **mois**, ou `PageUp`/`PageDown` (mois). Le calendrier s'ouvre sur l'année courante quand le champ est vide. Pour un patient né en 1965 → **≈ 744 clics**. C'est le champ clé d'un dossier patient. | `DatePicker.jsx:454` (`viewYear` init = année courante), `:584` |
+| **NP-05** | **Erreurs seulement après soumission**, non associées : aucun `aria-invalid`, aucun `aria-describedby`, aucun `role="alert"` sur les messages ; le focus **ne va pas** au premier champ en erreur ; un toast « Formulaire incomplet » double l'information sans la localiser. Après échec, rien ne dit combien de champs corriger. | Mesures DOM : `aria-invalid 0`, `aria-describedby 0` ; `PatientFormModal.jsx:320-333` |
+| **NP-06** | **Sexe = « Masculin » par défaut**, silencieusement, et jamais validé. Deux boutons sans `aria-pressed` ni `radiogroup` : l'état n'est exposé qu'en couleur. Risque de données fausses sur une saisie rapide. | `EMPTY_PATIENT_FORM.sexe = "M"` (l. 37) ; mesure `aria-pressed=null` |
+| **NP-07** | **Obligatoire non exposé** : 4 champs obligatoires à l'écran (nom, prénom, date, sexe) mais **1 seul `aria-required`** dans tout le formulaire ; l'astérisque n'a pas d'équivalent textuel et aucune légende « * champs obligatoires » n'apparaît. | mesure `required/aria-required : 1` |
+| **NP-08** | **Aucune détection de doublon.** Rien ne vérifie nom + prénom + date de naissance (ni téléphone) avant création ; l'API mock accepte tout. Dans un cabinet, deux dossiers pour un même patient = antécédents et historique séparés. | `mock/handlers/patients.js:71` (POST sans contrôle) |
+| **NP-09** | **Aucun `autocomplete`** (0 attribut) alors que les navigateurs savent remplir nom, prénom, email, téléphone, adresse — gain de temps direct à l'accueil. | mesure `autocomplete : 0` |
+
+---
+
+## 5. Constats moyens (S2) — cohérence du design system
+
+### NP-10 · Deux hauteurs de champs dans la même rangée
+
+| Composant | Desktop | Mobile |
+|---|---|---|
+| `input` / `textarea` (styles inline `fieldInputStyle`) | **34 px** (`--btn-h-md`) | **34 px** |
+| `Select` | 40 px | 44 px (`--touch-target`) |
+| `DatePicker` | 40 px | 44 px |
+
+Mesuré sur le DOM : `input → height: var(--btn-h-md)`, `combobox → height: 40px` (desktop) / `var(--touch-target)` (mobile).
+Conséquence : « Date de naissance » (40 px) à côté de « Sexe » (34 px), « Situation familiale » (40 px) à côté de « Profession » (34 px) → **rangées désalignées de 6 px**, et sur mobile les champs texte restent à 34 px sous la cible tactile de 44 px.
+
+### NP-11 · Trois styles de libellés dans un même écran
+
+| Source | Taille | Couleur | Marge | Interlettre |
+|---|---|---|---|---|
+| `PatientField` (champs texte) | 10.5 px (`--text-xs`) | faint `#5b7380` | 5 px | 0.06em |
+| `Select` | 11.5 px (`--text-sm`) | muted `#566f7d` | 4 px | 0.05em |
+| `DatePicker` | 11.5 px (`--text-sm`) | muted `#566f7d` | 4 px | 0.05em |
+
+Deux gris, deux tailles, deux interlignes : invisible à la lecture rapide, mais c'est exactement ce qui donne l'impression « pas fini » sur une grille dense.
+
+### NP-12 · Le rayon des champs change quand ils prennent le focus
+
+`index.css:659` applique `border-radius: var(--radius-sm)` à **tout** élément `:focus-visible`, alors que les champs sont en `--radius-md` → passage **8 px → 6 px** au focus : le champ « saute » de forme. C'est la même famille de bug que celui corrigé sur la page de connexion.
+
+### NP-13 · La limite des champs est quasi invisible
+
+Bordure `#dbe3e9` sur fond blanc = **1.30:1** (3:1 exigés pour les limites de composants, WCAG 1.4.11). Dans une modale blanche avec 13 champs blancs, on ne distingue les zones de saisie que par leur bordure : elle doit être plus franche.
+
+### NP-14 · Six sections pour treize champs, et la photo en premier
+
+Ordre actuel : Photo → Identité → Coordonnées → **Informations médicales (1 seul champ : groupe sanguin)** → Contact d'urgence → Notes.
+- La section la plus lourde visuellement (photo) précède l'identité : la tâche principale (nom, prénom, date) commence au tiers de l'écran.
+- « Informations médicales » n'a qu'un champ → section de confort, à fusionner avec l'identité (ou à compléter avec allergies/antécédents si l'intention est médicale).
+- Le groupe sanguin est optionnel mais présenté comme une section majeure.
+
+### NP-15 · Noms accessibles des composants riches
+
+Les deux `Select` exposent comme nom **« — »** (le placeholder), le `DatePicker` « **jj/mm/aaaa** » : impossibles à distinguer hors contexte visuel. `Select.jsx:287` ne met `aria-label` que si `label` est absent — or `label` est fourni, sans liaison.
+
+### NP-16 · Après création, le dossier créé est jeté
+
+`PatientsPage.jsx:188` : `handleSaved2 = (valeur) => { refetch(); }` — l'objet patient renvoyé par l'API n'est pas utilisé. Le toast dit « X a été ajouté. » sans **numéro de dossier** ni action « Ouvrir le dossier ». L'utilisateur doit rechercher le patient qu'il vient de créer.
+
+### NP-17 · Mobile : clavier ouvert d'office, rien de sauvegardé
+
+`autoFocus` sur « Nom » à l'ouverture : sur téléphone, le clavier recouvre l'en-tête dès l'arrivée. Aucune persistance de brouillon, donc une fermeture accidentelle (appel entrant) efface tout.
+
+### NP-18 · Données manquantes à la création
+
+Le POST force `organisme_assurance: "non_assure"` et n'assigne ni `medecin_traitant_id` ni assurance : le dossier est créé « orphelin » côté praticien. À trancher : soit on demande (médecin traitant + assurance), soit on assigne par défaut le praticien connecté.
+
+---
+
+## 6. Constats mineurs (S3)
+
+| ID | Constat | Détail |
+|---|---|---|
+| NP-19 | Messages d'erreur faibles | « Numéro de téléphone trop court. » ne dit pas le format attendu (ex. `0555 12 34 56`, 10 chiffres) ; la validation compte les caractères restants après suppression de `[\s.\-+]`, donc `abc12345` passe |
+| NP-20 | Placeholders | `Benali` / `Karim` (noms réels) ; « Rue, ville, wilaya » sur **un seul** champ alors que 3 informations sont demandées |
+| NP-21 | Libellés | « — » comme placeholder (préférer « Non renseigné ») ; « Email » / « E-mail » ; notes « administratives » avec placeholder « Informations complémentaires… » |
+| NP-22 | Date max en UTC | `max={new Date().toISOString().slice(0,10)}` peut décaler d'un jour selon le fuseau |
+| NP-23 | Typo minuscule | Libellés 10.5 px majuscules + erreurs 10.5 px : lisibilité limite, surtout sur mobile |
+| NP-24 | Code | paramètre `valeur` inutilisé dans `handleSaved2` (warning ESLint préexistant) |
+| NP-25 | Raccourcis | pas de `Entrée` depuis un champ (le formulaire est bien un `<form>`, donc OK), pas de `Ctrl/⌘+Entrée`, pas de légende « * = obligatoire » |
+
+---
+
+## 7. Inventaire des champs
+
+| # | Champ | Obligatoire | Type | `autocomplete` | Validation | A11y |
+|---|---|---|---|---|---|---|
+| 1 | Photo | non | upload | — | taille/format via toast | `role="button"` + `tabIndex` ✔, nom accessible ✔ |
+| 2 | Nom | **oui** | text | ✗ | non vide | **sans nom accessible** |
+| 3 | Prénom | **oui** | text | ✗ | non vide | **sans nom accessible** |
+| 4 | Date de naissance | **oui** | calendrier | ✗ | non vide, non future, format | `aria-required` ✔, nom = « jj/mm/aaaa » ✗, focus invisible ✗ |
+| 5 | Sexe | **oui** (implicite) | 2 boutons | — | **aucune** | pas de `radiogroup`/`aria-pressed` ✗, défaut « M » ✗ |
+| 6 | Téléphone | non | tel | ✗ | ≥ 8 caractères | **sans nom accessible** |
+| 7 | Email | non | email | ✗ | regex | **sans nom accessible** |
+| 8 | Adresse | non | text | ✗ | — | **sans nom accessible** |
+| 9 | Profession | non | text | ✗ | — | **sans nom accessible** |
+| 10 | Situation familiale | non | Select | ✗ | — | nom = « — » ✗, focus invisible ✗ |
+| 11 | Groupe sanguin + rhésus | non | Select | ✗ | — | nom = « — » ✗, focus invisible ✗ |
+| 12 | Nom du contact | non | text | ✗ | — | **sans nom accessible** |
+| 13 | Téléphone du contact | non | tel | ✗ | — | **sans nom accessible** |
+| 14 | Notes | non | textarea | — | — | **sans nom accessible** |
+
+**4 champs obligatoires / 14 :** la proportion d'optionnels est saine (rapide à créer), mais rien ne le dit à l'utilisateur.
+
+---
+
+## 8. Ce qui fonctionne déjà (à ne pas casser)
+
+- En-tête de modale : icône + titre « Nouveau patient » + sous-titre « Créer un nouveau dossier patient », `aria-label` explicite.
+- Pied de modale collant, bouton principal en état `loading` avec `loadingLabel="Enregistrement…"` et fermeture verrouillée pendant l'envoi.
+- Découpage en sections avec filets — la logique de regroupement est bonne, c'est la pondération qui est à revoir.
+- `showAge` sur la date de naissance : âge calculé affiché, très utile au comptoir.
+- Photo avec repli sur initiales, et copie qui explique où la photo apparaît.
+- Gestion des valeurs historiques : groupe/rhésus joints puis séparés, situation familiale libre conservée (aucune donnée perdue en édition).
+- Chargement à la demande du référentiel : la modale ne dépend pas des 4,9 Mo de médicaments.
+- Grille 1 colonne sur mobile, modale plein écran, `--touch-target` sur les boutons de la modale.
+- Formulaire en `<form onSubmit>` : `Entrée` soumet, comportement natif respecté.
+
+---
+
+## 9. Plan de correction proposé (3 lots)
+
+### Lot 1 — Accessibilité & sécurité des données (≈ 2–3 h, 1 fichier + 2 composants)
+
+1. `useId` + `htmlFor`/`id` dans `PatientField` ; `aria-describedby` vers le message d'erreur ; `aria-invalid` ; `aria-required` sur les 4 obligatoires.
+2. `aria-labelledby` sur `Select` et `DatePicker` (lier le `<label>` au trigger).
+3. Supprimer `outline: none !important` des triggers ; focus = contour 2 px ; retirer `border-radius` de la règle `:focus-visible` globale.
+4. Sexe : `role="radiogroup"` + `aria-checked`, **aucun défaut**, validation « Le sexe est requis ».
+5. `ConfirmDialog` si le formulaire est modifié (Échap, clic hors panneau, ✕) + focus trap + restitution du focus.
+6. `autocomplete="family-name|given-name|bday|tel|email|street-address|organization"`.
+
+**Critère d'acceptation :** 0 contrôle sans nom accessible ; navigation clavier complète avec focus visible sur les 14 champs ; `Tab` ne sort pas de la modale ; fermeture avec saisie → confirmation.
+
+### Lot 2 — Design system & efficacité de saisie (≈ 3–4 h)
+
+1. Une seule classe `.form-field` (hauteur 40 px desktop / 44 px mobile, bordure 1.5 px `#c3d2da` ≥ 3:1), utilisée par inputs **et** par `Select`/`DatePicker` → fin des rangées désalignées.
+2. Un seul style de libellé (12 px, 600, `--color-text-muted`, tracking 0.04em) pour les trois composants.
+3. `DatePicker` : **champ texte `jj/mm/aaaa` saisissable** avec masque + calendrier en renfort, et sélecteur mois/année dans l'en-tête (fin des 744 clics).
+4. Validation au `blur` (pas seulement au submit) + résumé « 3 champs à corriger » + focus sur le premier champ invalide.
+5. Déduplication : recherche `nom + prénom + date de naissance` (debounce 400 ms) → bandeau « Un dossier similaire existe : DOS-2024-00012 — Ouvrir / Continuer quand même ».
+
+**Critère d'acceptation :** création d'un patient de 60 ans en ≤ 8 interactions sans souris ; hauteurs alignées au pixel sur toutes les rangées ; aucune création de doublon sans confirmation explicite.
+
+### Lot 3 — Flux & finitions (≈ 2 h)
+
+1. Réorganisation : Identité d'abord, photo en avatar compact dans l'en-tête de section, groupe sanguin fusionné avec l'identité, « Informations médicales » supprimée si elle reste mono-champ.
+2. Après enregistrement : toast avec **numéro de dossier** + action « Ouvrir le dossier » (`handleSaved2` doit utiliser l'objet renvoyé).
+3. Légende « * Champs obligatoires » sous le titre ; placeholders neutres ; message téléphone avec format attendu.
+4. `max` de date calculé en heure locale ; `autoFocus` seulement en desktop ; brouillon en `sessionStorage`.
+
+---
+
+## 10. Cibles mesurables après correction
+
+| Indicateur | Aujourd'hui | Cible |
+|---|---|---|
+| Contrôles sans nom accessible | 9 / 18 | **0** |
+| `label[for]` | 0 / 13 | **13 / 13** |
+| Champs avec `aria-invalid`/`aria-describedby` dynamiques | 0 | **tous** |
+| Focus visible | 11/13 (à 1.34:1) + 2 invisibles | **13/13 à ≥ 3:1** |
+| Hauteurs de champs distinctes dans une rangée | 2 (34 / 40 px) | **1** |
+| Styles de libellés | 3 | **1** |
+| Interactions pour une date de naissance de 1965 | ≈ 744 | **≤ 4** |
+| Confirmation avant perte de saisie | non | **oui** |
+| Détection de doublon | non | **oui** |
