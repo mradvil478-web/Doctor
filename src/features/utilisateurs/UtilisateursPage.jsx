@@ -3,7 +3,6 @@ import {
   LoaderCircle,
   Lock,
   Plus,
-  RefreshCw,
   Search,
   Stethoscope,
   User,
@@ -34,7 +33,6 @@ import {
   formatNomUtilisateur,
   useBreakpoint,
   userButtonBase,
-  userSecondaryButton,
 } from "./utilisateursUtils.js";
 import { getSpecialites } from "../../services/configurationApi.js";
 import { utilisateursApi } from "../../services/utilisateursApi.js";
@@ -200,8 +198,9 @@ export const UtilisateursPage = ({ isMobile }) => {
         >
           <Avatar
             seed={utilisateur.utilisateur_id}
+            name={formatNomUtilisateur(utilisateur)}
+            src={utilisateur.photo_profil}
             size={28}
-            bg={utilisateur.role === "medecin" ? "e0e7ff" : "f3f4f6"}
             alt={formatNomUtilisateur(utilisateur)}
           />
           <div
@@ -406,20 +405,6 @@ export const UtilisateursPage = ({ isMobile }) => {
             />
           </div>
         )}
-        {!isMobile3 && (
-          <button
-            type="button"
-            onClick={handleClick}
-            style={{
-              ...userSecondaryButton,
-              height: hauteurControle,
-            }}
-            aria-label="Rafraîchir"
-          >
-            <RefreshCw size={11} />
-            Rafraîchir
-          </button>
-        )}
         <button
           type="button"
           onClick={() => setIsOpen2(true)}
@@ -436,7 +421,7 @@ export const UtilisateursPage = ({ isMobile }) => {
         </button>
       </div>
     ),
-    [isMobile3, handleClick, hauteurControle, statut],
+    [isMobile3, hauteurControle, statut],
   );
   const condition =
     actifRef.current && chargement && listeUtilisateurs.length === 0;

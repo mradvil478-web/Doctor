@@ -154,8 +154,9 @@ export const Sidebar = ({
     <div className="flex items-center gap-2.5 px-3 py-3">
       <Avatar
         seed={utilisateurId}
+        name={texte}
+        src={session.photo_profil}
         size={valeur}
-        bg="e0e7ff"
         alt={`Photo de ${texte}`}
       />
       <div className="min-w-0">
@@ -270,8 +271,9 @@ export const Sidebar = ({
                 >
                   <Avatar
                     seed={utilisateurId}
+                    name={texte}
+                    src={session.photo_profil}
                     size={32}
-                    bg="e0e7ff"
                     alt={`Photo de ${texte}`}
                   />
                   <span
@@ -310,8 +312,9 @@ export const Sidebar = ({
                   >
                     <Avatar
                       seed={utilisateurId}
+                      name={texte}
+                      src={session.photo_profil}
                       size={34}
-                      bg="e0e7ff"
                       alt={`Photo de ${texte}`}
                     />
                     <span

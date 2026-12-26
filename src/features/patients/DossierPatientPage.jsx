@@ -3,6 +3,7 @@ import {
   Baby,
   Building2,
   Calendar,
+  Camera,
   ChevronLeft,
   ClipboardList,
   History,
@@ -31,7 +32,10 @@ import {
 } from "../../services/antecedentsApi.js";
 import { facturationApi } from "../../services/facturationApi.js";
 import { paiementsApi } from "../../services/paiementsApi.js";
-import { getPatient } from "../../services/patientsApi.js";
+import {
+  getPatient,
+  updatePatient,
+} from "../../services/patientsApi.js";
 import { getConsultationsPatient } from "../../services/consultationsApi.js";
 import { getOrdonnancesPatient } from "../../services/ordonnancesApi.js";
 import { getRdvsPatient } from "../../services/agendaApi.js";
@@ -48,6 +52,11 @@ import {
   formatDate,
 } from "../../utils/patientDisplay.js";
 import { SEVERITES_ALLERGIE } from "../../utils/severitesAllergie.js";
+import {
+  PHOTO_ACCEPT,
+  traiterPhoto,
+  validerPhoto,
+} from "../../utils/photo.js";
 
 function estDossierMineur(texte) {
   return getAgeEnAnnees(texte) < 18;
@@ -571,6 +580,8 @@ export const DossierPatientPage = ({
   const [historiqueCharge, setHistoriqueCharge] = useState(false);
   const valeurRef = useRef(0);
   const historiqueRef = useRef(0);
+  const photoInputRef = useRef(null);
+  const [photoEnCours, setPhotoEnCours] = useState(false);
   useEffect(() => {
     setActiveId("profil");
     setDossier(null);
@@ -735,6 +746,113 @@ export const DossierPatientPage = ({
   const condition =
     !chargementAntecedents &&
     (mediaQuery.length > 0 || resultatAllergiesFiltres.length > 0);
+  // Photo du patient : changement rapide depuis l'en-tête du dossier
+  // (bouton caméra sur l'avatar), sans ouvrir le formulaire d'édition.
+  const enregistrerPhotoPatient = useCallback(
+    async (photo) => {
+      if (!dossier || photoEnCours) {
+        return;
+      }
+      setPhotoEnCours(true);
+      try {
+        await updatePatient(dossier.patient_id, {
+          photo: photo || null,
+        });
+        setDossier((prev) =>
+          prev ? { ...prev, photo: photo || null } : prev,
+        );
+        toast.success(
+          photo ? "Photo mise à jour" : "Photo supprimée",
+          photo
+            ? `La photo de ${patientNom} a été enregistrée.`
+            : `La photo de ${patientNom} a été retirée.`,
+        );
+      } catch {
+        toast.error(
+          "Erreur",
+          "Impossible d'enregistrer la photo. Réessayez.",
+        );
+      } finally {
+        setPhotoEnCours(false);
+      }
+    },
+    [dossier, patientNom, photoEnCours, toast],
+  );
+  const handlePhotoPatientChange = useCallback(
+    async (event) => {
+      const fichier = event.target.files?.[0];
+      event.target.value = "";
+      if (!fichier) {
+        return;
+      }
+      const erreurValidation = validerPhoto(fichier);
+      if (erreurValidation) {
+        toast.error("Photo refusée", erreurValidation);
+        return;
+      }
+      try {
+        const dataUrl = await traiterPhoto(fichier);
+        await enregistrerPhotoPatient(dataUrl);
+      } catch (error) {
+        toast.error(
+          "Photo refusée",
+          error instanceof Error
+            ? error.message
+            : "Impossible de traiter cette image.",
+        );
+      }
+    },
+    [enregistrerPhotoPatient, toast],
+  );
+  const renderAvatarPatient = (taille) =>
+    dossier2 ? (
+      <div style={{ position: "relative", flexShrink: 0, lineHeight: 0 }}>
+        <Avatar
+          seed={dossier2.patient_id}
+          name={patientNom}
+          src={dossier2.photo}
+          size={taille}
+          alt={`Photo de ${patientNom}`}
+        />
+        <button
+          type="button"
+          onClick={() => photoInputRef.current?.click()}
+          disabled={photoEnCours}
+          aria-label={
+            dossier2.photo
+              ? "Changer la photo du patient"
+              : "Ajouter une photo du patient"
+          }
+          title={
+            dossier2.photo
+              ? "Changer la photo du patient"
+              : "Ajouter une photo du patient"
+          }
+          style={{
+            position: "absolute",
+            right: -4,
+            bottom: -4,
+            width: 24,
+            height: 24,
+            borderRadius: "50%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "var(--color-primary)",
+            color: "var(--color-white)",
+            border: "2px solid var(--color-white)",
+            cursor: photoEnCours ? "not-allowed" : "pointer",
+            padding: 0,
+          }}
+        >
+          {photoEnCours ? (
+            <LoaderCircle size={12} className="login-spin" />
+          ) : (
+            <Camera size={12} />
+          )}
+        </button>
+      </div>
+    ) : null;
   const tabs = [
     {
       id: "profil",
@@ -784,6 +902,15 @@ export const DossierPatientPage = ({
         overflow: "hidden",
       }}
     >
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept={PHOTO_ACCEPT}
+        hidden
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={handlePhotoPatientChange}
+      />
       {!isMobile && (
         <aside
           style={{
@@ -852,12 +979,7 @@ export const DossierPatientPage = ({
                     textAlign: "center",
                   }}
                 >
-                  <Avatar
-                    seed={dossier2.patient_id}
-                    size={64}
-                    bg={dossier2.sexe === "F" ? "fce7f3" : "dbeafe"}
-                    alt={`Photo de ${patientNom}`}
-                  />
+                  {renderAvatarPatient(64)}
                   <div
                     style={{
                       fontSize: 17,
@@ -1070,12 +1192,7 @@ export const DossierPatientPage = ({
                   minWidth: 0,
                 }}
               >
-                <Avatar
-                  seed={dossier2.patient_id}
-                  size={52}
-                  bg={dossier2.sexe === "F" ? "fce7f3" : "dbeafe"}
-                  alt={`Photo de ${patientNom}`}
-                />
+                {renderAvatarPatient(52)}
                 <div
                   style={{
                     minWidth: 0,

@@ -145,8 +145,9 @@ export const EditUtilisateurModal = ({
                 >
                   <Avatar
                     seed={user.utilisateur_id}
+                    name={formatNomUtilisateur(user)}
+                    src={user.photo_profil}
                     size={40}
-                    bg="e0e7ff"
                     alt={formatNomUtilisateur(user)}
                   />
                   <div>

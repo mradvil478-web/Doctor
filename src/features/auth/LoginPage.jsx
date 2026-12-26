@@ -18,9 +18,11 @@ import { ApiError } from "../../services/apiClient.js";
 
 export const LoginPage = ({ onLogin }) => {
   const loginIsMobile = useLoginIsMobile();
-  // Sous 1024px (tablette et mobile), la page passe en colonne :
+  // Sous 768px (mobile uniquement), la page passe en colonne :
   // marque → formulaire → liste des comptes (voir .login-demo dans index.css).
-  const isStackedLayout = useLoginIsMobile(1024);
+  // À partir de 768px (tablette incluse), c'est la vue desktop en
+  // 3 colonnes qui s'applique (voir le media query tablette dans index.css).
+  const isStackedLayout = useLoginIsMobile(768);
   const [activeEmail, setActiveEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -72,10 +74,10 @@ export const LoginPage = ({ onLogin }) => {
     setPassword(DEMO_PASSWORD);
     setMessage("");
     setShowPw(false);
-    // En disposition empilée (< 1024px), la liste des comptes est sous le
+    // En disposition empilée (< 768px), la liste des comptes est sous le
     // formulaire : ramener le formulaire rempli à l'écran pour se connecter
     // directement, sans avoir à faire défiler manuellement.
-    if (window.matchMedia("(max-width: 1023px)").matches) {
+    if (window.matchMedia("(max-width: 767px)").matches) {
       const mouvementReduit = window.matchMedia(
         "(prefers-reduced-motion: reduce)",
       ).matches;
@@ -185,11 +187,7 @@ export const LoginPage = ({ onLogin }) => {
         <div
           className="w-full"
           style={{
-            maxWidth: loginIsMobile
-              ? "100%"
-              : isStackedLayout
-                ? "440px"
-                : "360px",
+            maxWidth: loginIsMobile ? "100%" : "360px",
           }}
         >
           {motDePasseOublie ? (

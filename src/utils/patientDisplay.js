@@ -70,3 +70,79 @@ export const COULEURS_GROUPE_SANGUIN = {
 export const GROUPES_SANGUINS = ["A", "B", "AB", "O"];
 
 export const RHESUS = ["+", "-"];
+
+// Groupe sanguin et rhésus intégrés en une seule valeur : « A+ », « O- »…
+export const GROUPES_SANGUINS_RHESUS = GROUPES_SANGUINS.flatMap((groupe) =>
+  RHESUS.map((rhesus) => `${groupe}${rhesus}`),
+);
+
+export function joindreGroupeRhesus(groupe, rhesus) {
+  if (!groupe) {
+    return "";
+  }
+  return rhesus ? `${groupe}${rhesus}` : String(groupe);
+}
+
+export function separerGroupeRhesus(valeur) {
+  const valeurNettoyee = String(valeur ?? "")
+    .trim()
+    .toUpperCase();
+  if (!valeurNettoyee) {
+    return { groupe_sanguin: "", rhesus: "" };
+  }
+  const dernierCaractere = valeurNettoyee.slice(-1);
+  const rhesus = RHESUS.includes(dernierCaractere) ? dernierCaractere : "";
+  const groupe = rhesus
+    ? valeurNettoyee.slice(0, -1)
+    : valeurNettoyee;
+  return {
+    groupe_sanguin: GROUPES_SANGUINS.includes(groupe) ? groupe : "",
+    rhesus,
+  };
+}
+
+export const SITUATIONS_FAMILIALES = [
+  "Célibataire",
+  "En couple",
+  "Fiancé(e)",
+  "Marié(e)",
+  "Divorcé(e)",
+  "Veuf / Veuve",
+];
+
+function sansAccents(texte) {
+  return String(texte ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+// Ramène les anciennes valeurs libres (« Mariée », « Veuve »…)
+// vers les valeurs canoniques de la liste déroulante.
+export function normaliserSituationFamiliale(valeur) {
+  const brute = String(valeur ?? "").trim();
+  if (!brute) {
+    return "";
+  }
+  const cle = sansAccents(brute);
+  if (cle === "celibataire") {
+    return "Célibataire";
+  }
+  if (cle === "en couple" || cle === "concubinage") {
+    return "En couple";
+  }
+  if (cle === "fiance" || cle === "fiancee" || cle === "fiance(e)") {
+    return "Fiancé(e)";
+  }
+  if (cle === "marie" || cle === "mariee" || cle === "marie(e)") {
+    return "Marié(e)";
+  }
+  if (cle === "divorce" || cle === "divorcee" || cle === "divorce(e)") {
+    return "Divorcé(e)";
+  }
+  if (cle === "veuf" || cle === "veuve" || cle === "veuf / veuve") {
+    return "Veuf / Veuve";
+  }
+  return brute;
+}

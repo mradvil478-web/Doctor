@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 // La liste s'ouvre TOUJOURS dans le flux vers le bas (jamais en
 // superposition) : elle pousse le contenu suivant. Sa hauteur est
 // limitée à la place libre au-dessus de la barre d'actions inférieure
-// (Brouillon / Enregistrer / Finaliser), l'excédent défile dans la
+// (Enregistrer / Finaliser), l'excédent défile dans la
 // liste. À l'ouverture, si la place manque en bas, la colonne est
 // défilée une fois juste assez pour faire apparaître la liste entière
 // au-dessus de la barre d'actions.

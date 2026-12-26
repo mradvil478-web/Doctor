@@ -158,6 +158,7 @@ export function buildSession(utilisateur) {
     email: utilisateur.email,
     nom: utilisateur.nom,
     prenom: utilisateur.prenom,
+    photo_profil: utilisateur.photo_profil ?? undefined,
     role,
     medecinId: utilisateur.medecin_id ?? undefined,
     specialiteId: utilisateur.specialite_id ?? undefined,
