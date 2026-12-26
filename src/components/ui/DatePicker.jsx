@@ -1,6 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
-import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-react";
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  X,
+} from "lucide-react";
 import { Modal } from "./Modal.jsx";
 import { Z_INDEX } from "./zIndex.js";
 import { useIsMobile } from "../../hooks/useIsMobile.js";
@@ -85,6 +98,53 @@ function mondayFirst(valeur) {
   return (valeur + 6) % 7;
 }
 
+/**
+ * Analyse une date saisie à la main : `jj/mm/aaaa`, `jj-mm-aaaa`, `jj.mm.aaaa`,
+ * `jjmmaaaa` ou `aaaa-mm-jj`. Renvoie `""` si vide, `null` si invalide.
+ */
+function analyserDateSaisie(texte) {
+  const propre = texte.trim();
+  if (!propre) {
+    return "";
+  }
+  let jour;
+  let mois;
+  let annee;
+  const nombres = propre.match(/^(\d{1,2})[/\-. ](\d{1,2})[/\-. ](\d{2,4})$/);
+  const compact = propre.match(/^(\d{2})(\d{2})(\d{4})$/);
+  const iso = propre.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (nombres) {
+    jour = Number(nombres[1]);
+    mois = Number(nombres[2]);
+    annee = Number(nombres[3]);
+    if (nombres[3].length === 2) {
+      annee += annee > new Date().getFullYear() % 100 ? 1900 : 2000;
+    }
+  } else if (compact) {
+    jour = Number(compact[1]);
+    mois = Number(compact[2]);
+    annee = Number(compact[3]);
+  } else if (iso) {
+    annee = Number(iso[1]);
+    mois = Number(iso[2]);
+    jour = Number(iso[3]);
+  } else {
+    return null;
+  }
+  if (annee < 1900 || annee > 2200 || mois < 1 || mois > 12 || jour < 1) {
+    return null;
+  }
+  const date = new Date(annee, mois - 1, jour);
+  if (
+    date.getFullYear() !== annee ||
+    date.getMonth() !== mois - 1 ||
+    date.getDate() !== jour
+  ) {
+    return null;
+  }
+  return toIsoDate(annee, mois - 1, jour);
+}
+
 function buildMonthCells(valeur, mois, selection, min, max, estDesactive) {
   const date = new Date(valeur, mois, 1);
   const resultat = mondayFirst(date.getDay());
@@ -152,14 +212,83 @@ function injectDatePickerStyles() {
       font-family: inherit;
       cursor: pointer;
       text-align: left;
-      outline: none !important;
-      box-shadow: none !important;
-      transition: background var(--duration-fast) var(--ease-ui);
+      transition:
+        background var(--duration-fast) var(--ease-ui),
+        border-color var(--duration-fast) var(--ease-ui);
     }
-    .dp-trigger:focus {
+    .dp-trigger:hover:not(:disabled):not([data-error="true"]) {
+      border-color: var(--color-text-muted);
+    }
+    .dp-trigger:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 1px;
+    }
+    .dp-trigger[data-error="true"]:focus-visible {
+      outline-color: var(--color-danger);
+    }
+    .dp-typed:focus-within {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 1px;
+    }
+    .dp-typed[data-error="true"]:focus-within {
+      outline-color: var(--color-danger);
+    }
+    .dp-typed__input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: none;
+      background: transparent;
+      padding: 0;
+      font: inherit;
+      color: inherit;
       outline: none !important;
       box-shadow: none !important;
-      border-color: var(--color-border) !important;
+    }
+    .dp-typed__input::placeholder { color: var(--color-placeholder); }
+    .dp-typed__toggle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: calc(var(--field-h) - 8px);
+      height: calc(var(--field-h) - 8px);
+      margin-right: 3px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--color-text-muted);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .dp-typed__toggle:hover { background: var(--color-surface-hover); color: var(--color-text); }
+    .dp-period {
+      border: none;
+      background: transparent;
+      padding: 3px 6px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: var(--text-base);
+      font-weight: 800;
+      color: var(--color-text);
+      cursor: pointer;
+    }
+    .dp-period:hover { background: var(--color-surface-hover); }
+    .dp-year {
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: var(--text-base);
+      font-weight: 600;
+      color: var(--color-text);
+      padding: 6px 0;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+    .dp-year:hover { background: var(--color-surface-hover); }
+    .dp-year[aria-current="true"] {
+      background: var(--color-primary-light);
+      color: var(--color-primary);
+      font-weight: 800;
     }
     .dp-trigger:disabled {
       background: var(--color-surface);
@@ -177,8 +306,6 @@ function injectDatePickerStyles() {
       background: transparent;
       font-family: inherit;
       cursor: pointer;
-      outline: none !important;
-      box-shadow: none !important;
       color: var(--color-text);
       transition: background var(--duration-fast) var(--ease-ui), color var(--duration-fast) var(--ease-ui);
     }
@@ -212,11 +339,16 @@ function injectDatePickerStyles() {
       background: transparent;
       color: var(--color-text-muted);
       cursor: pointer;
-      outline: none !important;
-      box-shadow: none !important;
       transition: background var(--duration-fast) var(--ease-ui);
     }
     .dp-nav:hover { background: var(--color-surface-hover); color: var(--color-text); }
+    .dp-nav:focus-visible,
+    .dp-day:focus-visible,
+    .dp-period:focus-visible,
+    .dp-year:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: -1px;
+    }
   `;
   document.head.appendChild(element);
 }
@@ -242,6 +374,71 @@ function useDatePickerOutsideClick(valeur, ouvert, onClose) {
   }, [valeur, ouvert, onClose]);
 }
 
+/** Grille d'années par pages de 12 : passer de 2026 à 1965 en 3 gestes. */
+const YearGrid = ({ debut, viewYear, onPage, onSelect }) => (
+  <div
+    style={{
+      display: "flex",
+      flexDirection: "column",
+      gap: 6,
+    }}
+    onKeyDown={(event) => event.stopPropagation()}
+  >
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+      }}
+    >
+      <button
+        type="button"
+        className="dp-nav"
+        aria-label="Années précédentes"
+        onClick={() => onPage(debut - 12)}
+      >
+        <ChevronLeft size={15} />
+      </button>
+      <span
+        style={{
+          fontSize: "var(--text-sm)",
+          fontWeight: 700,
+          color: "var(--color-text-muted)",
+        }}
+      >
+        {debut} – {debut + 11}
+      </span>
+      <button
+        type="button"
+        className="dp-nav"
+        aria-label="Années suivantes"
+        onClick={() => onPage(debut + 12)}
+      >
+        <ChevronRight size={15} />
+      </button>
+    </div>
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(3, 1fr)",
+        gap: 4,
+      }}
+    >
+      {Array.from({ length: 12 }, (_, index) => debut + index).map((annee) => (
+        <button
+          key={annee}
+          type="button"
+          className="dp-year"
+          aria-current={annee === viewYear ? "true" : undefined}
+          onClick={() => onSelect(annee)}
+        >
+          {annee}
+        </button>
+      ))}
+    </div>
+  </div>
+);
+
 const CalendarPanel = ({
   viewYear,
   viewMonth,
@@ -258,6 +455,7 @@ const CalendarPanel = ({
   gridRef,
 }) => {
   const tailleCellule = isMobile ? 40 : 28;
+  const [grilleAnnees, setGrilleAnnees] = useState(null);
   return (
     <div
       style={{
@@ -286,15 +484,19 @@ const CalendarPanel = ({
         >
           <ChevronLeft size={15} />
         </button>
-        <span
-          style={{
-            fontSize: "var(--text-base)",
-            fontWeight: 800,
-            color: "var(--color-text)",
-          }}
+        <button
+          type="button"
+          className="dp-period"
+          aria-expanded={grilleAnnees !== null}
+          aria-label={`Choisir une année — ${MOIS[viewMonth]} ${viewYear}`}
+          onClick={() =>
+            setGrilleAnnees(
+              grilleAnnees === null ? Math.floor(viewYear / 12) * 12 : null,
+            )
+          }
         >
           {MOIS[viewMonth]} {viewYear}
-        </span>
+        </button>
         <button
           type="button"
           className="dp-nav"
@@ -309,9 +511,20 @@ const CalendarPanel = ({
           <ChevronRight size={15} />
         </button>
       </div>
+      {grilleAnnees !== null && (
+        <YearGrid
+          debut={grilleAnnees}
+          viewYear={viewYear}
+          onPage={setGrilleAnnees}
+          onSelect={(annee) => {
+            onNavigate(annee, viewMonth);
+            setGrilleAnnees(null);
+          }}
+        />
+      )}
       <div
         style={{
-          display: "grid",
+          display: grilleAnnees !== null ? "none" : "grid",
           gridTemplateColumns: "repeat(7, 1fr)",
         }}
       >
@@ -334,7 +547,7 @@ const CalendarPanel = ({
         ref={gridRef}
         role="grid"
         style={{
-          display: "grid",
+          display: grilleAnnees !== null ? "none" : "grid",
           gridTemplateColumns: "repeat(7, 1fr)",
           gap: 2,
         }}
@@ -445,11 +658,21 @@ export const DatePicker = ({
   isDateDisabled,
   clearable = true,
   showAge = false,
+  typedEntry = false,
+  id,
   style,
 }) => {
   const isMobile2 = useIsMobile(768);
   const isMobile3 = isMobile ?? isMobile2;
   const [ariaExpanded, setAriaExpanded] = useState(false);
+  const autoId = useId();
+  const triggerId = id ?? `date-${autoId}`;
+  const errorId = `${triggerId}-error`;
+  const [saisie, setSaisie] = useState(() =>
+    value ? formatDateFr(value) : "",
+  );
+  const [erreurSaisie, setErreurSaisie] = useState(null);
+  const champRef = useRef(null);
   const isoDate = parseIsoDate(value);
   const [viewYear, setViewYear] = useState(() =>
     (isoDate ?? new Date()).getFullYear(),
@@ -460,7 +683,8 @@ export const DatePicker = ({
   const [focusedIso, setFocusedIso] = useState(() =>
     value ? value.slice(0, 10) : getTodayIso(),
   );
-  const hasError2 = hasError || !!error;
+  const hasError2 = hasError || !!error || !!erreurSaisie;
+  const messageErreur = erreurSaisie ?? error;
   const boutonRef = useRef(null);
   const conteneurRef = useRef(null);
   const valeurRef = useRef(null);
@@ -497,7 +721,7 @@ export const DatePicker = ({
   }, [disabled, value, calculerPosition]);
   const handleClose = useCallback(() => {
     setAriaExpanded(false);
-    boutonRef.current?.focus();
+    (champRef.current ?? boutonRef.current)?.focus();
   }, []);
   useDatePickerOutsideClick(
     [boutonRef, conteneurRef],
@@ -525,6 +749,41 @@ export const DatePicker = ({
     );
     element?.focus();
   }, [ariaExpanded, focusedIso, viewYear, viewMonth]);
+  useEffect(() => {
+    setSaisie(value ? formatDateFr(value) : "");
+    setErreurSaisie(null);
+  }, [value]);
+  const validerSaisie = useCallback(() => {
+    const iso = analyserDateSaisie(saisie);
+    if (iso === null) {
+      setErreurSaisie("Date invalide (jj/mm/aaaa).");
+      return false;
+    }
+    if (iso === "") {
+      setErreurSaisie(null);
+      if (value) {
+        onChange("");
+      }
+      return true;
+    }
+    if (min && iso < min) {
+      setErreurSaisie("Date antérieure à la limite autorisée.");
+      return false;
+    }
+    if (max && iso > max) {
+      setErreurSaisie("La date ne peut pas être dans le futur.");
+      return false;
+    }
+    if (isDateDisabled?.(iso)) {
+      setErreurSaisie("Cette date n'est pas disponible.");
+      return false;
+    }
+    setErreurSaisie(null);
+    if (iso !== value) {
+      onChange(iso);
+    }
+    return true;
+  }, [saisie, value, onChange, min, max, isDateDisabled]);
   const cells = useMemo(
     () => buildMonthCells(viewYear, viewMonth, value, min, max, isDateDisabled),
     [viewYear, viewMonth, value, min, max, isDateDisabled],
@@ -637,29 +896,109 @@ export const DatePicker = ({
     <div style={style}>
       {label && (
         <label
-          style={{
-            fontSize: "var(--text-sm)",
-            fontWeight: 700,
-            color: hasError2
-              ? "var(--color-danger)"
-              : "var(--color-text-muted)",
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
-            marginBottom: 4,
-            display: "block",
-          }}
+          htmlFor={triggerId}
+          className="field-label"
+          style={hasError2 ? { color: "var(--color-danger)" } : undefined}
         >
           {label}
-          {required && <span aria-hidden="true">{" *"}</span>}
+          {required && (
+            <span className="field-label__required" aria-hidden="true">
+              *
+            </span>
+          )}
         </label>
       )}
+      {typedEntry && !isMobile3 ? (
+        <div
+          ref={boutonRef}
+          className="dp-typed field-control"
+          data-error={hasError2 ? "true" : undefined}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            paddingLeft: "var(--spacing-3)",
+            paddingRight: 0,
+          }}
+        >
+          <input
+            ref={champRef}
+            id={triggerId}
+            className="dp-typed__input"
+            type="text"
+            inputMode="numeric"
+            autoComplete="bday"
+            placeholder={placeholder}
+            value={saisie}
+            disabled={disabled}
+            aria-required={required}
+            aria-invalid={hasError2 ? true : undefined}
+            aria-describedby={messageErreur ? errorId : undefined}
+            onChange={(event) => {
+              setSaisie(event.target.value);
+              if (erreurSaisie) {
+                setErreurSaisie(null);
+              }
+            }}
+            onBlur={() => validerSaisie()}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                if (validerSaisie()) {
+                  ouvrir();
+                }
+              } else if (event.key === "ArrowDown") {
+                event.preventDefault();
+                ouvrir();
+              } else if (event.key === "Escape" && ariaExpanded) {
+                event.preventDefault();
+                handleClose();
+              }
+            }}
+            style={{
+              fontWeight: nonNonValue ? 600 : 400,
+              color: nonNonValue
+                ? "var(--color-text)"
+                : "var(--color-text-faint)",
+            }}
+          />
+          {showAge && nonNonValue && formatRelativeDate(value) && (
+            <span
+              style={{
+                flexShrink: 0,
+                fontSize: "var(--text-sm)",
+                fontWeight: 600,
+                color: "var(--color-text-muted)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {formatRelativeDate(value)}
+            </span>
+          )}
+          <button
+            type="button"
+            className="dp-typed__toggle"
+            aria-label={
+              ariaExpanded ? "Fermer le calendrier" : "Ouvrir le calendrier"
+            }
+            aria-expanded={ariaExpanded}
+            disabled={disabled}
+            onClick={() => (ariaExpanded ? handleClose() : ouvrir())}
+          >
+            <Calendar size={14} />
+          </button>
+        </div>
+      ) : (
       <button
         ref={boutonRef}
         type="button"
         role="combobox"
+        id={triggerId}
         aria-expanded={ariaExpanded}
         aria-haspopup="dialog"
         aria-required={required}
+        aria-invalid={hasError2 ? true : undefined}
+        aria-describedby={messageErreur ? errorId : undefined}
         disabled={disabled}
         data-error={hasError2 ? "true" : undefined}
         className="dp-trigger"
@@ -736,17 +1075,11 @@ export const DatePicker = ({
           </span>
         )}
       </button>
-      {error && (
-        <div
-          role="alert"
-          aria-live="polite"
-          style={{
-            fontSize: "var(--text-xs)",
-            color: "var(--color-danger)",
-            marginTop: 3,
-          }}
-        >
-          {error}
+      )}
+      {messageErreur && (
+        <div id={errorId} className="field-error">
+          <CircleAlert size={12} style={{ flexShrink: 0, marginTop: 1 }} />
+          {messageErreur}
         </div>
       )}
       {ariaExpanded &&
