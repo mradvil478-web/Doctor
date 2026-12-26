@@ -8,7 +8,6 @@ import {
 } from "react";
 import {
   CircleAlert,
-  Droplet,
   FileText,
   Mail,
   MapPin,
@@ -17,14 +16,12 @@ import {
   TriangleAlert,
   UserCog,
   UserPlus,
-  Users,
 } from "lucide-react";
 import { Button } from "../../components/ui/Button.jsx";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { DatePicker } from "../../components/ui/DatePicker.jsx";
 import { Modal } from "../../components/ui/Modal.jsx";
 import { PhotoUpload } from "../../components/ui/PhotoUpload.jsx";
-import { Select } from "../../components/ui/Select.jsx";
 import { useToast } from "../../components/ui/Toast.jsx";
 import { useIsMobile } from "../../hooks/useIsMobile.js";
 import {
@@ -32,14 +29,7 @@ import {
   searchPatients,
   updatePatient,
 } from "../../services/patientsApi.js";
-import {
-  GROUPES_SANGUINS_RHESUS,
-  SITUATIONS_FAMILIALES,
-  SEXES,
-  joindreGroupeRhesus,
-  normaliserSituationFamiliale,
-  separerGroupeRhesus,
-} from "../../utils/patientDisplay.js";
+import { SEXES } from "../../utils/patientDisplay.js";
 
 const EMPTY_PATIENT_FORM = {
   photo: "",
@@ -52,9 +42,6 @@ const EMPTY_PATIENT_FORM = {
   telephone: "",
   email: "",
   adresse: "",
-  situation_familiale: "",
-  groupe_sanguin: "",
-  rhesus: "",
   notes_administratives: "",
 };
 
@@ -122,11 +109,6 @@ function patientToForm(patient) {
     telephone: patient.telephone ?? "",
     email: patient.email ?? "",
     adresse: patient.adresse ?? "",
-    situation_familiale: normaliserSituationFamiliale(
-      patient.situation_familiale,
-    ),
-    groupe_sanguin: patient.groupe_sanguin ?? "",
-    rhesus: patient.rhesus ?? "",
     notes_administratives: patient.notes_administratives ?? "",
   };
 }
@@ -233,9 +215,6 @@ function formToPayload(patient) {
     "telephone",
     "email",
     "adresse",
-    "situation_familiale",
-    "groupe_sanguin",
-    "rhesus",
     "notes_administratives",
   ];
   for (const cle of optionnels) {
@@ -456,11 +435,6 @@ export const PatientFormModal = ({
     [valeurs],
   );
 
-  const changerGroupeRhesus = useCallback((valeur) => {
-    const { groupe_sanguin, rhesus } = separerGroupeRhesus(valeur);
-    setValeurs((precedent) => ({ ...precedent, groupe_sanguin, rhesus }));
-  }, []);
-
   // Détection de doublon : nom + prénom + date de naissance identiques.
   useEffect(() => {
     if (estEdition) {
@@ -508,35 +482,6 @@ export const PatientFormModal = ({
     valeurs.prenom,
     valeurs.date_naissance,
   ]);
-
-  const valeurGroupeRhesus = joindreGroupeRhesus(
-    valeurs.groupe_sanguin,
-    valeurs.rhesus,
-  );
-
-  const optionsGroupeRhesus = useMemo(() => {
-    const base = GROUPES_SANGUINS_RHESUS.map((item) => ({
-      value: item,
-      label: item,
-    }));
-    // Ancienne valeur sans rhésus (ex. « A » seul) : la conserver visible.
-    return valeurGroupeRhesus &&
-      !GROUPES_SANGUINS_RHESUS.includes(valeurGroupeRhesus)
-      ? [{ value: valeurGroupeRhesus, label: valeurGroupeRhesus }, ...base]
-      : base;
-  }, [valeurGroupeRhesus]);
-
-  const optionsSituations = useMemo(() => {
-    const base = SITUATIONS_FAMILIALES.map((item) => ({
-      value: item,
-      label: item,
-    }));
-    const actuelle = valeurs.situation_familiale;
-    // Valeur libre historique inconnue : la garder affichée plutôt que la perdre.
-    return actuelle && !SITUATIONS_FAMILIALES.includes(actuelle)
-      ? [...base, { value: actuelle, label: actuelle }]
-      : base;
-  }, [valeurs.situation_familiale]);
 
   const resumeErreurs = useMemo(
     () => ORDRE_CHAMPS.filter((nom) => erreurs[nom]),
@@ -1037,43 +982,6 @@ export const PatientFormModal = ({
                   </p>
                 )}
               </div>
-              <PatientField
-                id="groupe_sanguin"
-                label="Groupe sanguin"
-                icon={<Droplet size={11} />}
-                help="Facultatif — utile en urgence."
-              >
-                {() => (
-                  <Select
-                    id="groupe_sanguin"
-                    ariaLabel="Groupe sanguin"
-                    value={valeurGroupeRhesus}
-                    onChange={changerGroupeRhesus}
-                    options={optionsGroupeRhesus}
-                    placeholder="Non renseigné"
-                    isMobile={isMobile3}
-                  />
-                )}
-              </PatientField>
-              <PatientField
-                id="situation_familiale"
-                label="Situation familiale"
-                icon={<Users size={11} />}
-              >
-                {() => (
-                  <Select
-                    id="situation_familiale"
-                    ariaLabel="Situation familiale"
-                    value={valeurs.situation_familiale}
-                    onChange={(valeur) =>
-                      changerChamp("situation_familiale", valeur)
-                    }
-                    options={optionsSituations}
-                    placeholder="Non renseigné"
-                    isMobile={isMobile3}
-                  />
-                )}
-              </PatientField>
               <div style={{ gridColumn: "1 / -1", minWidth: 0 }}>
                 <PhotoUpload
                   value={valeurs.photo || ""}

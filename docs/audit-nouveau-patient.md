@@ -295,3 +295,13 @@ Deux éléments ont été retirés du formulaire à la demande du produit :
 Le formulaire compte désormais **9 champs** — Nom, Prénom, Date de naissance, Sexe, Groupe sanguin, Situation familiale, Téléphone, Email, Adresse, Notes (plus la photo) — répartis en 3 sections : Identité / Coordonnées / Notes administratives.
 
 Aucune donnée n'est perdue : `profession`, `contact_urgence_nom` et `contact_urgence_telephone` restent dans le modèle et dans le dossier patient (qui les affiche toujours) ; l'enregistrement utilisant `PATCH`, les valeurs existantes ne sont ni envoyées ni écrasées. Le retrait est en outre répercuté dans l'état initial, le mapping patient → formulaire, les règles de validation, l'ordre de focus et la charge utile.
+
+## 13. Second retrait demandé
+
+- Champ **Groupe sanguin** retiré, ainsi que son texte d'aide « Facultatif — utile en urgence. »
+- Champ **Situation familiale** retiré (et le placeholder « Non renseigné » avec lui).
+
+Le formulaire compte désormais **7 champs de saisie + le sexe (boutons radio) + la photo** :
+Nom, Prénom, Date de naissance, Sexe, Téléphone, Email, Adresse, Notes.
+
+Comme au §12, rien n'est perdu côté données : `groupe_sanguin`, `rhesus` et `situation_familiale` restent dans le modèle et dans le dossier patient ; ils ne sont plus envoyés (PATCH), donc les valeurs existantes sont conservées. Les listes d'options dédiées, le séparateur groupe/rhésus et leurs imports ont été supprimés du composant, et `Select` n'y est plus utilisé.
