@@ -20,6 +20,7 @@ import { Avatar } from "../../components/ui/Avatar.jsx";
 import { EmptyState } from "../../components/ui/EmptyState.jsx";
 import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { Tabs } from "../../components/ui/Tabs.jsx";
+import { AntecedentsTab } from "./AntecedentsTab.jsx";
 import { useToast } from "../../components/ui/Toast.jsx";
 import { ReglementModal } from "../facturation/ReglementModal.jsx";
 import {
@@ -870,6 +871,11 @@ export const DossierPatientPage = ({
       icon: User,
     },
     {
+      id: "antecedents",
+      label: "Antécédents et allergies",
+      icon: ClipboardList,
+    },
+    {
       id: "historique",
       label: "Historique",
       icon: History,
@@ -1389,6 +1395,17 @@ export const DossierPatientPage = ({
           )}
           {!chargement && dossier2 && activeId === "profil" && (
             <ProfilTab p={dossier2} />
+          )}
+          {!chargement && dossier2 && activeId === "antecedents" && (
+            <AntecedentsTab
+              antecedents={mediaQuery}
+              allergies={resultatAllergies}
+              chargement={chargementAntecedents}
+              canVoirAntecedents={canVoirAntecedents}
+              canVoirAllergies={canVoirAllergies}
+              isMobile={isMobile}
+              patientId={patientId}
+            />
           )}
           {!chargement && dossier2 && activeId === "historique" && (
             <HistoriqueTab

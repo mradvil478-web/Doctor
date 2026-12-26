@@ -573,3 +573,33 @@ JSDOM, bureau et mobile (390 px) :
 - mobile : colonnes Patient / Tâches manuelles, 10 lignes, 2 boutons Terminer, modale complète ; aucune erreur console.
 
 Build `index-CEb73ua0.js`, `eslint` 0 erreur / 18 avertissements.
+
+## 21. Onglet « Antécédents et allergies »
+
+Nouvel onglet du dossier patient, placé **juste après Profil** (avant Historique) : c'est la lecture clinique la plus fréquente en consultation, et une allergie non vue est un risque iatrogène direct.
+
+### Décisions de conception
+
+- **Sécurité avant exhaustivité** : la section Allergies passe toujours en premier ; un bandeau rouge `role="alert"` s'affiche dès qu'une allergie active est de sévérité `severe` ou `anaphylaxie` — « Allergie sévère à vérifier avant toute prescription », puis le produit et la réaction.
+- **Dire l'absence** : « Aucune allergie connue à ce jour. ». Un dossier muet n'est pas un dossier vide, et l'absence déclarée vaut information.
+- **Filtres par catégorie** : pastilles « Tout » + une par catégorie non vide, avec compteur, `aria-pressed`, navigation clavier native. Masquées quand il n'y a qu'une seule catégorie (filtrer n'apporte alors rien).
+- **Hiérarchie des sections** : médical → chirurgical → obstétrical → familial → habitudes → vaccinations → professionnel → toxicologique ; les sections vides sont omises. Chaque en-tête porte une icône, un compteur et une phrase d'aide.
+- **Cartes** : allergie = liseré coloré selon la sévérité (tokens `SEVERITES_ALLERGIE`), DCI, classe thérapeutique, réaction, date de découverte, statut actif/inactif, certitude, commentaire ; antécédent = titre, description, période, statut (Actif / Surveillance / Résolu) et badge de gravité si critique ou élevé.
+- **États** : « Dossier clinique vide », « Accès restreint » quand aucune des deux permissions n'est accordée ; squelette de chargement.
+- **Mobile** : une seule colonne, en-têtes empilés, cibles tactiles conservées.
+- Le filtre est local au dossier : il revient à « Tout » au changement de patient (`useEffect` sur `patientId`).
+
+### Correspondance des vocabulaires
+
+Les antécédents utilisent `faible|modere|eleve|critique`, les allergies `legere|moderee|severe|anaphylaxie`. Une table de conversion (`SEVERITE_ALLERGIE_UI`) mappe `anaphylaxie → critique`, `severe → eleve`, `moderee → modere`, `legere → faible` avant lecture des tokens de couleur — sans quoi les sévérités d'allergie n'auraient aucune couleur.
+
+### Vérifications
+
+JSDOM, bureau (1440 px) et mobile (390 px) :
+
+- ordre des onglets : Profil | **Antécédents et allergies** | Historique | Facturation ;
+- dossier avec allergie sévère (Mansouri) : bandeau « Allergie sévère à vérifier avant toute prescription — Amoxicilline (Anaphylaxie) », carte avec liseré et badge Critique ;
+- dossier sans allergie (Khelifi) : aucun bandeau, « Aucune allergie connue à ce jour. », sections Antécédents médicaux et Vaccinations, filtres « Tout 2 / Antécédents médicaux 1 / Vaccinations 1 » ;
+- filtre Vaccinations : seule la section Vaccinations reste affichée, `aria-pressed` basculé ;
+- changement de patient : filtre réinitialisé ;
+- aucune erreur console ; `eslint` 0 erreur.
