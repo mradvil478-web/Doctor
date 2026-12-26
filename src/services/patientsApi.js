@@ -83,6 +83,22 @@ export async function getPsychotropesPatients() {
   return apiFetch("/api/v1/patients/psychotropes");
 }
 
+/** Crée une tâche manuelle rattachée à un patient. */
+export async function createTachePatient(valeur) {
+  return apiFetch("/api/v1/patients/taches", {
+    method: "POST",
+    body: JSON.stringify(valeur),
+  });
+}
+
+/** Clôture une tâche manuelle (« Terminer »). */
+export async function terminerTachePatient(tacheId) {
+  return apiFetch(`/api/v1/patients/taches/${tacheId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ statut: "terminee" }),
+  });
+}
+
 export async function getPatient(valeur) {
   return apiFetch(`/api/v1/patients/${valeur}`);
 }

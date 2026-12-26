@@ -20,6 +20,7 @@ import { Tabs } from "../../components/ui/Tabs.jsx";
 import { useToast } from "../../components/ui/Toast.jsx";
 import { Tooltip } from "../../components/ui/Tooltip.jsx";
 import { PatientFormModal } from "./PatientFormModal.jsx";
+import { TacheFormModal } from "./TacheFormModal.jsx";
 import {
   PatientPreview,
   PreviewError,
@@ -33,6 +34,7 @@ import {
   getPsychotropesPatients,
   getTachesPatients,
   searchPatients,
+  terminerTachePatient,
 } from "../../services/patientsApi.js";
 import {
   TRANCHES_AGE,
@@ -174,6 +176,12 @@ const TachesDuPatient = ({ taches, isMobile, maxVisibles = 3 }) => {
 };
 
 const RESUMES_TACHES = [
+  {
+    code: "manuelle",
+    label: "Tâches manuelles",
+    severite: "moyenne",
+    hint: "Tâches ajoutées à la main depuis cet onglet.",
+  },
   {
     code: "bilan_a_recuperer",
     label: "Bilans à récupérer",
@@ -406,6 +414,8 @@ export const PatientsPage = ({
   const [erreurTaches, setErreurTaches] = useState(null);
   const [pageTaches, setPageTaches] = useState(1);
   const [filtreTache, setFiltreTache] = useState(null);
+  const [tacheModalOuverte, setTacheModalOuverte] = useState(false);
+  const [tacheEnCours, setTacheEnCours] = useState(null);
   const [chirurgiesPatients, setChirurgiesPatients] = useState(null);
   const [chargementChirurgies, setChargementChirurgies] = useState(false);
   const [erreurChirurgies, setErreurChirurgies] = useState(null);
@@ -612,6 +622,23 @@ export const PatientsPage = ({
     }
     return map;
   }, [tachesPatients]);
+  const cloturerTache = useCallback(
+    async (tache) => {
+      setTacheEnCours(tache.tache_id);
+      try {
+        await terminerTachePatient(tache.tache_id);
+        toast.success("Tâche terminée", tache.label);
+        await chargerTaches();
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Clôture impossible";
+        toast.error("Tâche", message);
+      } finally {
+        setTacheEnCours(null);
+      }
+    },
+    [chargerTaches, toast],
+  );
   const listeTaches = useMemo(() => {
     let base = tachesPatients?.patients ?? [];
     if (filtreTache) {
@@ -1090,6 +1117,90 @@ export const PatientsPage = ({
         );
       },
     };
+    const colonneActionsTaches = {
+      id: "actions-taches",
+      header: "Tâches manuelles",
+      minWidth: isMobile ? 150 : 200,
+      cell: (ligne) => {
+        const manuelles = ligne.taches.filter((tache) => tache.manuelle);
+        if (manuelles.length === 0) {
+          return (
+            <span
+              style={{
+                fontSize: "var(--text-sm)",
+                color: "var(--color-text-muted)",
+              }}
+            >
+              —
+            </span>
+          );
+        }
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            {manuelles.map((tache) => {
+              const enCours = tacheEnCours === tache.tache_id;
+              return (
+                <div
+                  key={tache.tache_id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    minWidth: 0,
+                  }}
+                >
+                  <span
+                    title={tache.detail}
+                    style={{
+                      minWidth: 0,
+                      flex: 1,
+                      fontSize: "var(--text-xs)",
+                      color: "var(--color-text-secondary)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                      cursor: "default",
+                    }}
+                  >
+                    {tache.label}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      cloturerTache(tache);
+                    }}
+                    disabled={enCours}
+                    aria-label={`Terminer la tâche : ${tache.label}`}
+                    title="Marquer cette tâche comme terminée"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 3,
+                      height: 24,
+                      padding: "0 8px",
+                      borderRadius: "var(--radius-full)",
+                      border: "1px solid var(--color-success-border)",
+                      background: "var(--color-success-bg)",
+                      color: "var(--color-success-dark)",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      fontFamily: "inherit",
+                      cursor: enCours ? "progress" : "pointer",
+                      opacity: enCours ? 0.6 : 1,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <CircleCheck size={12} />
+                    {enCours ? "…" : "Terminer"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        );
+      },
+    };
     const colonneTraitementPsy = {
       id: "traitement-psy",
       header: "Traitement",
@@ -1262,6 +1373,11 @@ export const PatientsPage = ({
         </div>
       ),
     };
+    if (onglet === "taches") {
+      return isMobile
+        ? [objet, colonneActionsTaches]
+        : [objet, objet2, colonneActionsTaches];
+    }
     if (onglet === "psychotropes") {
       return isMobile
         ? [objet, colonneTraitementPsy]
@@ -1331,7 +1447,7 @@ export const PatientsPage = ({
             ),
           },
         ];
-  }, [isMobile, onglet, tachesParPatient]);
+  }, [isMobile, onglet, tachesParPatient, tacheEnCours, cloturerTache]);
   const toolbarLeft = useMemo(
     () => (
       <div
@@ -1413,18 +1529,30 @@ export const PatientsPage = ({
           flexShrink: 0,
         }}
       >
-        <button
-          type="button"
-          onClick={() => setCreationOuverte(true)}
-          style={objet2}
-          aria-label="Créer un nouveau patient"
-        >
-          <Plus size={isMobile ? 16 : 14} />
-          {isMobile ? "Nouveau" : "Nouveau patient"}
-        </button>
+        {onglet === "taches" ? (
+          <button
+            type="button"
+            onClick={() => setTacheModalOuverte(true)}
+            style={objet2}
+            aria-label="Créer une nouvelle tâche"
+          >
+            <Plus size={isMobile ? 16 : 14} />
+            {isMobile ? "Tâche" : "Nouvelle tâche"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setCreationOuverte(true)}
+            style={objet2}
+            aria-label="Créer un nouveau patient"
+          >
+            <Plus size={isMobile ? 16 : 14} />
+            {isMobile ? "Nouveau" : "Nouveau patient"}
+          </button>
+        )}
       </div>
     ),
-    [isMobile],
+    [isMobile, onglet],
   );
   const condition = actifRef.current && loading && rows.length === 0;
   return (
@@ -1624,6 +1752,14 @@ export const PatientsPage = ({
         onDossier={handleDossier}
         onUpdated={handleUpdated}
         onEdit={handleEdit}
+        isMobile={isMobile}
+      />
+      <TacheFormModal
+        isOpen={tacheModalOuverte}
+        onClose={() => setTacheModalOuverte(false)}
+        onSaved={() => {
+          chargerTaches();
+        }}
         isMobile={isMobile}
       />
       {creationOuverte && (

@@ -88,6 +88,68 @@ const formatDateCourt = (iso) => {
   return jour && mois && annee ? `${jour}/${mois}/${annee}` : null;
 };
 
+const dansNJours = (jours) =>
+  new Date(Date.now() + jours * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+/**
+ * Tâches ajoutées à la main depuis l'onglet « Tâches à faire ». Contrairement
+ * aux tâches calculées, elles ne disparaissent pas toutes seules : elles sont
+ * clôturées par un membre du cabinet.
+ */
+export const tachesManuelles = [
+  {
+    tache_id: "tac-001",
+    patient_id: "pat-006",
+    titre: "Rappeler pour confirmer le jeûne",
+    severite: "moyenne",
+    echeance: dansNJours(2),
+    notes: "Prélèvement biologique à jeun mardi — appeler la veille au soir.",
+    statut: "a_faire",
+    cree_par: "usr-001",
+    date_creation: new Date().toISOString(),
+  },
+  {
+    tache_id: "tac-002",
+    patient_id: "pat-007",
+    titre: "Récupérer le compte rendu opératoire papier",
+    severite: "moyenne",
+    echeance: dansNJours(-1),
+    notes: "Document à scanner dans le dossier avant la prochaine consultation.",
+    statut: "a_faire",
+    cree_par: "usr-001",
+    date_creation: new Date().toISOString(),
+  },
+];
+
+export function creerTacheManuelle(valeur) {
+  const tache = {
+    tache_id: `tac-${Date.now()}`,
+    patient_id: valeur.patient_id,
+    titre: String(valeur.titre ?? "").trim(),
+    severite: ["haute", "moyenne", "basse"].includes(valeur.severite)
+      ? valeur.severite
+      : "moyenne",
+    echeance: valeur.echeance ?? null,
+    notes: valeur.notes ? String(valeur.notes).trim() : null,
+    statut: "a_faire",
+    cree_par: valeur.cree_par ?? "usr-001",
+    date_creation: new Date().toISOString(),
+    date_cloture: null,
+  };
+  tachesManuelles.unshift(tache);
+  return tache;
+}
+
+export function terminerTacheManuelle(tacheId) {
+  const tache = tachesManuelles.find((item) => item.tache_id === tacheId);
+  if (!tache) {
+    return null;
+  }
+  tache.statut = "terminee";
+  tache.date_cloture = new Date().toISOString();
+  return tache;
+}
+
 function tachesDuPatient(
   patient,
   rdvs,
@@ -316,6 +378,41 @@ export function listerPatientsAvecTaches() {
       prescriptions,
       aujourdhuiIso,
     );
+
+    // Tâches saisies à la main : ajoutées en fin de calcul, puis triées avec
+    // les autres par gravité.
+    for (const manuelle of tachesManuelles) {
+      if (manuelle.patient_id !== patient.patient_id || manuelle.deleted_at) {
+        continue;
+      }
+      if (manuelle.statut !== "a_faire") {
+        continue;
+      }
+      const retard =
+        manuelle.echeance !== null &&
+        (joursEntre(manuelle.echeance, aujourdhuiIso) ?? 0) > 0;
+      const morceaux = [manuelle.notes ?? null];
+      if (manuelle.echeance) {
+        morceaux.push(
+          retard
+            ? `échéance dépassée depuis ${joursEntre(manuelle.echeance, aujourdhuiIso)} jour${joursEntre(manuelle.echeance, aujourdhuiIso) > 1 ? "s" : ""} (${formatDateCourt(manuelle.echeance)})`
+            : `échéance le ${formatDateCourt(manuelle.echeance)}`,
+        );
+      }
+      morceaux.push(
+        `tâche ajoutée par ${manuelle.cree_par === "usr-001" ? "le secrétariat" : "un utilisateur"} le ${formatDateCourt(manuelle.date_creation)}`,
+      );
+      taches.push({
+        code: "manuelle",
+        label: manuelle.titre,
+        severite: retard ? "haute" : (manuelle.severite ?? "moyenne"),
+        nb: 1,
+        manuelle: true,
+        tache_id: manuelle.tache_id,
+        echeance: manuelle.echeance ?? null,
+        detail: morceaux.filter(Boolean).join(" · "),
+      });
+    }
     if (taches.length === 0) {
       continue;
     }

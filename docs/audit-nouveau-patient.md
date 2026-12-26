@@ -523,3 +523,53 @@ Particularités :
 JSDOM sur le bundle complet : onglets `Tous 12 / Tâches à faire 10 / Chirurgies 10 / Psychotropes 5`, URL `?onglet=psychotropes` (et ouverture directe sur ce lien après connexion), colonnes Patient / Traitement / Ordonnance / Statut, 5 lignes ordonnées Djebbar (échue) → Hadj Ali → Chergui → Saadi → Benali, les trois statuts rendus, supports à souches « 3 souches · blanc, orange, rose » et « 1 souche · rose », filtre « zolpidem » → 1 ligne, retour aux autres onglets sans régression, aucune erreur console.
 
 Build `index-CwdYnGBJ.js`, `eslint` 0 erreur / 18 avertissements.
+
+---
+
+## 20. Bouton « Nouvelle tâche » dans l'onglet Tâches à faire
+
+Jusqu'ici les tâches étaient **uniquement calculées** à partir des données (rendez-vous, factures, bilans, ordonnances) : impossible d'ajouter ce qui ne se déduit d'aucune table — « rappeler la patiente pour le jeûne », « récupérer le compte rendu papier ».
+
+L'onglet porte maintenant un bouton **Nouvelle tâche** dans sa barre d'outils (il remplace « Nouveau patient », hors sujet ici), et une colonne **Tâches manuelles** pour les clôturer.
+
+### Création
+
+La modale `TacheFormModal.jsx` (même gabarit que le formulaire patient : piège de focus, `Échap`, verrouillage du fond, fermeture bloquée pendant l'enregistrement) demande :
+
+| Champ | Détail |
+|---|---|
+| **Patient** | sélection recherchable parmi les 11 patients actifs, avec numéro de dossier en sous-titre |
+| **À faire** | libellé obligatoire, 120 caractères, phrase courte compréhensible au comptoir |
+| **Priorité** | Haute (aujourd'hui) / Moyenne (cette semaine) / Basse (quand possible) |
+| **Échéance** | facultative, saisie clavier ou calendrier |
+| **Note** | facultative, contexte pour celui qui traitera la tâche |
+
+Validation en place : « Choisissez le patient concerné. » et « Indiquez ce qu'il y a à faire. » bloquent l'envoi, le focus reste dans la modale, et un succès affiche « Tâche ajoutée — Elle apparaît dans l'onglet Tâches à faire. ».
+
+### Clôture
+
+Chaque tâche manuelle apparaît dans la colonne dédiée avec un bouton **Terminer** (visible dans la puce de la ligne patient *et* dans la colonne). La clôture appelle `PATCH /api/v1/patients/taches/:id`, affiche « Tâche terminée — ‹libellé› », rafraîchit la liste et décrémente le compteur de l'onglet ainsi que la pastille **Tâches manuelles** du bandeau de synthèse. Une tâche dont l'échéance est dépassée passe automatiquement en sévérité **haute**, même si elle a été saisie en « moyenne ».
+
+### Chaîne technique
+
+- `src/mock/tachesPatients.js` : store `tachesManuelles` (deux tâches d'exemple), `creerTacheManuelle`, `terminerTacheManuelle`, fusion dans `listerPatientsAvecTaches` puis tri par gravité avec les tâches calculées ;
+- `POST /api/v1/patients/taches` (422 si libellé vide ou patient inconnu) et `PATCH /api/v1/patients/taches/:id` (404 si inconnue) ;
+- `createTachePatient` / `terminerTachePatient` dans `services/patientsApi.js`.
+
+Deux défauts corrigés en chemin :
+
+1. `jsonResponse(payload, {}, 201)` passait `{}` comme **statut HTTP** (la signature est `jsonResponse(valeur, status)`), ce qui faisait échouer la création sans message clair — corrigé en `jsonResponse(payload, 201)` ;
+2. `searchPatients()` renvoie `{ rows, meta }` et non `{ data }` : le sélecteur de patients restait vide sur « Aucun résultat ».
+
+### Vérifications
+
+JSDOM, bureau et mobile (390 px) :
+
+- barre d'outils : « Nouvelle tâche » dans l'onglet des tâches, « Nouveau patient » ailleurs ;
+- sélecteur : 11 options (« Hadj Ali Amina · DOS-2023-00002 »…), sélection effective ;
+- création : toast de succès, modale fermée, ligne mise à jour avec la tâche et son bouton Terminer, compteur de l'onglet et pastille « Tâches manuelles » à 3 ;
+- clôture : toast « Tâche terminée », tâche retirée de la ligne, pastille revenue à 2 ;
+- validation à vide : seule la modale reste ouverte avec « Indiquez ce qu'il y a à faire. » (le message patient est rendu dans le champ de sélection) ;
+- mobile : colonnes Patient / Tâches manuelles, 10 lignes, 2 boutons Terminer, modale complète ; aucune erreur console.
+
+Build `index-CEb73ua0.js`, `eslint` 0 erreur / 18 avertissements.
