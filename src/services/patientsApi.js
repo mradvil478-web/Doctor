@@ -59,6 +59,70 @@ export async function searchPatients(valeur = {}) {
   return fetchPatientsPage(params2 ? `?${params2}` : "");
 }
 
+/**
+ * Patients ayant des tâches en attente (rendez-vous à clôturer, factures à
+ * encaisser, coordonnées manquantes) + compteurs par type de tâche.
+ */
+export async function getTachesPatients() {
+  return apiFetch("/api/v1/patients/taches");
+}
+
+/**
+ * Patients opérés (ou en attente d'intervention) : interventions, chirurgien,
+ * établissement et statut de chaque geste.
+ */
+export async function getChirurgiesPatients() {
+  return apiFetch("/api/v1/patients/chirurgies");
+}
+
+/**
+ * Patients sous traitement psychotrope : molécules, durée, souches de
+ * l'ordonnance et échéance de prise en charge.
+ */
+export async function getPsychotropesPatients() {
+  return apiFetch("/api/v1/patients/psychotropes");
+}
+
+/**
+ * Déclarations de maladies à déclaration obligatoire : échéance légale par
+ * maladie, urgence calculée et compteurs par statut.
+ */
+export async function getDeclarationsMdo() {
+  return apiFetch("/api/v1/declarations");
+}
+
+/** Déclare une MDO pour un patient (statut initial « à déclarer »). */
+export async function createDeclarationMdo(valeur) {
+  return apiFetch("/api/v1/declarations", {
+    method: "POST",
+    body: JSON.stringify(valeur),
+  });
+}
+
+/** Fait avancer une déclaration : `declaree` puis `transmise`. */
+export async function changerStatutDeclarationMdo(declarationId, statut) {
+  return apiFetch(`/api/v1/declarations/${declarationId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ statut }),
+  });
+}
+
+/** Crée une tâche manuelle rattachée à un patient. */
+export async function createTachePatient(valeur) {
+  return apiFetch("/api/v1/patients/taches", {
+    method: "POST",
+    body: JSON.stringify(valeur),
+  });
+}
+
+/** Clôture une tâche manuelle (« Terminer »). */
+export async function terminerTachePatient(tacheId) {
+  return apiFetch(`/api/v1/patients/taches/${tacheId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ statut: "terminee" }),
+  });
+}
+
 export async function getPatient(valeur) {
   return apiFetch(`/api/v1/patients/${valeur}`);
 }

@@ -1,6 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Search, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  CircleAlert,
+  Search,
+  X,
+} from "lucide-react";
 import { Z_INDEX } from "./zIndex.js";
 
 const SELECT_SEARCH_THRESHOLD = 8;
@@ -41,19 +54,21 @@ function injectSelectStyles() {
       display: flex;
       align-items: center;
       border-radius: var(--radius-md);
-      border: 1.5px solid var(--color-border);
+      border: 1.5px solid var(--color-field-border);
       background: var(--color-white);
       font-family: inherit;
       cursor: pointer;
       text-align: left;
-      outline: none !important;
-      box-shadow: none !important;
-      transition: background var(--duration-fast) var(--ease-ui);
+      transition:
+        background var(--duration-fast) var(--ease-ui),
+        border-color var(--duration-fast) var(--ease-ui);
     }
-    .ds-trigger:focus {
-      outline: none !important;
-      box-shadow: none !important;
-      border-color: var(--color-border) !important;
+    .ds-trigger:hover:not(:disabled):not([data-error="true"]) {
+      border-color: var(--color-text-muted);
+    }
+    .ds-trigger:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 1px;
     }
     .ds-trigger:disabled {
       background: var(--color-surface);
@@ -81,6 +96,7 @@ export const Select = ({
   hasError = false,
   isMobile = false,
   icon,
+  id,
   compact = false,
   ariaLabel,
   label,
@@ -88,6 +104,10 @@ export const Select = ({
   required = false,
   style,
 }) => {
+  const autoId = useId();
+  const triggerId = id ?? `select-${autoId}`;
+  const labelId = `${triggerId}-label`;
+  const errorId = `${triggerId}-error`;
   const [ariaExpanded, setAriaExpanded] = useState(false);
   const [indexActif, setIndexActif] = useState(-1);
   const [recherche, setRecherche] = useState("");
@@ -246,11 +266,7 @@ export const Select = ({
     },
     [ariaExpanded, ouvrir, handleClose, optionsFiltrees, indexActif, choisir],
   );
-  const hauteur = compact
-    ? "var(--btn-h-md)"
-    : isMobile
-      ? "var(--touch-target)"
-      : "40px";
+  const hauteur = compact ? "var(--btn-h-md)" : "var(--field-h)";
   const taillePolice = compact
     ? "var(--text-base)"
     : isMobile
@@ -261,20 +277,17 @@ export const Select = ({
     <div style={style}>
       {label && (
         <label
-          style={{
-            fontSize: "var(--text-sm)",
-            fontWeight: 700,
-            color: hasError2
-              ? "var(--color-danger)"
-              : "var(--color-text-muted)",
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
-            marginBottom: 4,
-            display: "block",
-          }}
+          htmlFor={triggerId}
+          id={labelId}
+          className="field-label"
+          style={hasError2 ? { color: "var(--color-danger)" } : undefined}
         >
           {label}
-          {required && <span aria-hidden="true">{" *"}</span>}
+          {required && (
+            <span className="field-label__required" aria-hidden="true">
+              *
+            </span>
+          )}
         </label>
       )}
       <button
@@ -283,7 +296,10 @@ export const Select = ({
         role="combobox"
         aria-expanded={ariaExpanded}
         aria-haspopup="listbox"
+        id={triggerId}
         aria-required={required}
+        aria-invalid={hasError2 ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
         aria-label={ariaLabel ?? (label ? undefined : placeholder)}
         disabled={disabled}
         data-error={hasError2 ? "true" : undefined}
@@ -331,15 +347,8 @@ export const Select = ({
         />
       </button>
       {error && (
-        <div
-          role="alert"
-          aria-live="polite"
-          style={{
-            fontSize: "var(--text-xs)",
-            color: "var(--color-danger)",
-            marginTop: 3,
-          }}
-        >
+        <div id={errorId} className="field-error">
+          <CircleAlert size={12} style={{ flexShrink: 0, marginTop: 1 }} />
           {error}
         </div>
       )}

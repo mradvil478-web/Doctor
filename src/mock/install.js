@@ -26,13 +26,18 @@ import {
   mockVersionsSchema,
 } from "../data/mock/specialites.js";
 import { fail, lireTokenMock, ok, parseBody } from "./core.js";
-import { utilisateurCourantId } from "./db.js";
+import {
+  assurerMedicaments,
+  prechargerMedicaments,
+  utilisateurCourantId,
+} from "./db.js";
 import { routes } from "./router.js";
 
 // L'ordre compte : la première route qui correspond gagne.
 import "./handlers/utilisateurs.js";
 import "./handlers/patients.js";
 import "./handlers/antecedents.js";
+import "./handlers/declarations.js";
 import "./handlers/consultations.js";
 import "./handlers/facturationDb.js";
 import "./handlers/constantes.js";
@@ -74,9 +79,16 @@ const ROUTES_PAGINEES = [
   /^\/api\/v1\/(consultations|constantes|bilans|rappels|attente|caisse|facturation)/,
 ];
 
+// Routes qui n'ont pas besoin du référentiel des médicaments : la connexion
+// et la sonde de santé doivent répondre sans attendre ses ~6 Mo.
+const ROUTES_SANS_REFERENTIEL = /^(\/health|\/api\/v1\/auth\/)/;
+
 async function handleRequest(url, req) {
   const method = (req?.method ?? "GET").toUpperCase();
   const pathname = url.pathname.replace(/\/+$/, "") || "/";
+  if (!ROUTES_SANS_REFERENTIEL.test(pathname)) {
+    await assurerMedicaments();
+  }
   const body = await parseBody(req);
   const authorization =
     new Headers(req?.headers ?? {}).get("Authorization") ?? "";
@@ -204,5 +216,11 @@ export function installMockApi() {
     console.log(
       "[MockAPI] ✅ Mock API installée — les données proviennent de src/data/mock/*",
     );
+    // Le référentiel des médicaments (~4,9 Mo) est préchargé en tâche de fond
+    // dès l'installation : la connexion s'affiche sans l'attendre, et la
+    // première recherche ne paie pas le chargement. Le préchargement vit ici
+    // plutôt que dans le point d'entrée pour que celui-ci ne dépende que de
+    // `installMockApi` (un export renommé ailleurs ne peut plus casser le boot).
+    setTimeout(prechargerMedicaments, 0);
   }
 }

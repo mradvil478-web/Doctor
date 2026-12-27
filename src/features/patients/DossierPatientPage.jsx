@@ -20,6 +20,7 @@ import { Avatar } from "../../components/ui/Avatar.jsx";
 import { EmptyState } from "../../components/ui/EmptyState.jsx";
 import { Skeleton } from "../../components/ui/Skeleton.jsx";
 import { Tabs } from "../../components/ui/Tabs.jsx";
+import { AntecedentsTab } from "./AntecedentsTab.jsx";
 import { useToast } from "../../components/ui/Toast.jsx";
 import { ReglementModal } from "../facturation/ReglementModal.jsx";
 import {
@@ -42,6 +43,7 @@ import { getRdvsPatient } from "../../services/agendaApi.js";
 import {
   TRANCHES_AGE,
   formatAge,
+  decrireIdentitePatient,
   getAgeEnAnnees,
   getTrancheAge,
 } from "../../utils/age.js";
@@ -252,7 +254,13 @@ const ProfilTab = ({ p: patient }) => (
   >
     <div>
       <DossierInfoRow
-        label="Né(e) le"
+        label={
+          patient.sexe === "F"
+            ? "Née le"
+            : patient.sexe === "M"
+              ? "Né le"
+              : "Naissance le"
+        }
         value={`${formatDate(patient.date_naissance)} (${formatAge(patient.date_naissance)})`}
         icon={<Calendar size={13} />}
       />
@@ -553,6 +561,8 @@ export const DossierPatientPage = ({
   initialOnglet,
   canVoirAntecedents = true,
   canVoirAllergies = true,
+  canGererAntecedents = false,
+  canGererAllergies = false,
 }) => {
   const toast = useToast();
   const [isMobile, setIsMobile] = useState(false);
@@ -732,6 +742,9 @@ export const DossierPatientPage = ({
   const dossier2 = dossier;
   const patientNom = dossier2 ? `${dossier2.nom} ${dossier2.prenom}` : "";
   const resultat = dossier2 ? formatAge(dossier2.date_naissance) : "";
+  const identitePatient = dossier2
+    ? decrireIdentitePatient(dossier2)
+    : { resume: "", detail: "" };
   const trancheAge = dossier2
     ? getTrancheAge(dossier2.date_naissance)
     : "adulte";
@@ -858,6 +871,12 @@ export const DossierPatientPage = ({
       id: "profil",
       label: "Profil",
       icon: User,
+    },
+    {
+      id: "antecedents",
+      label: "Antécédents",
+      ariaLabel: "Antécédents et allergies",
+      icon: ClipboardList,
     },
     {
       id: "historique",
@@ -1031,10 +1050,9 @@ export const DossierPatientPage = ({
                     bg={item.bg}
                     border={item.border}
                   >
-                    {dossier2.sexe === "F" ? "Femme" : "Homme"}
-                    {" · "}
-                    {resultat}
-                    {item.label && ` · ${item.label}`}
+                    <span title={identitePatient.detail}>
+                      {identitePatient.resume}
+                    </span>
                   </DossierBadge>
                 </div>
                 {condition && (
@@ -1266,10 +1284,9 @@ export const DossierPatientPage = ({
                       bg={item.bg}
                       border={item.border}
                     >
-                      {dossier2.sexe === "F" ? "Femme" : "Homme"}
-                      {" · "}
-                      {resultat}
-                      {item.label && ` · ${item.label}`}
+                      <span title={identitePatient.detail}>
+                        {identitePatient.resume}
+                      </span>
                     </DossierBadge>
                   </div>
                   {condition && (
@@ -1381,6 +1398,21 @@ export const DossierPatientPage = ({
           )}
           {!chargement && dossier2 && activeId === "profil" && (
             <ProfilTab p={dossier2} />
+          )}
+          {!chargement && dossier2 && activeId === "antecedents" && (
+            <AntecedentsTab
+              antecedents={mediaQuery}
+              allergies={resultatAllergies}
+              chargement={chargementAntecedents}
+              canVoirAntecedents={canVoirAntecedents}
+              canVoirAllergies={canVoirAllergies}
+              isMobile={isMobile}
+              patientId={patientId}
+              nomPatient={patientNom}
+              canGererAntecedents={canGererAntecedents}
+              canGererAllergies={canGererAllergies}
+              onCree={chargerAntecedents}
+            />
           )}
           {!chargement && dossier2 && activeId === "historique" && (
             <HistoriqueTab

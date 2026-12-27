@@ -21,7 +21,7 @@ import { getAllergiesPatient } from "../../services/antecedentsApi.js";
 import { getPatient } from "../../services/patientsApi.js";
 import {
   TRANCHES_AGE,
-  formatAge,
+  decrireIdentitePatient,
   getAgeEnAnnees,
   getTrancheAge,
 } from "../../utils/age.js";
@@ -282,7 +282,9 @@ export const PatientPreview = ({
     }
   }, [patient, onEdit]);
   const patient2 = patient;
-  const resultat = patient2 ? formatAge(patient2.date_naissance) : "";
+  const identite = patient2
+    ? decrireIdentitePatient(patient2)
+    : { resume: "", detail: "" };
   const trancheAge = patient2
     ? getTrancheAge(patient2.date_naissance)
     : "adulte";
@@ -360,10 +362,7 @@ export const PatientPreview = ({
           rhesus={patient2.rhesus}
         />
         <PreviewBadge color={item.color} bg={item.bg} border={item.border}>
-          {patient2.sexe === "F" ? "Femme" : "Homme"}
-          {" · "}
-          {resultat}
-          {item.label && ` · ${item.label}`}
+          <span title={identite.detail}>{identite.resume}</span>
         </PreviewBadge>
       </div>
       {!chargementAllergies && allergiesFiltres.length > 0 && (
@@ -508,8 +507,14 @@ export const PatientPreview = ({
         {!headerLoading && patient2 && (
           <div>
             <PreviewInfoRow
-              label="Né(e) le"
-              value={`${formatDate(patient2.date_naissance)} (${resultat})`}
+              label={
+                patient2.sexe === "F"
+                  ? "Née le"
+                  : patient2.sexe === "M"
+                    ? "Né le"
+                    : "Naissance le"
+              }
+              value={`${formatDate(patient2.date_naissance)} (${identite.ageLong})`}
               icon={<Calendar size={13} />}
             />
             <PreviewInfoRow

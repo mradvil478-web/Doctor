@@ -2,7 +2,11 @@ import { Baby, ClipboardList, TriangleAlert } from "lucide-react";
 import { Avatar } from "../../../components/ui/Avatar.jsx";
 import { Badge, GroupeSanguinBadge, StatutBadge } from "./Badges.jsx";
 import { borderStyle, estMineur } from "../consultationUtils.js";
-import { TRANCHES_AGE, formatAge, getTrancheAge } from "../../../utils/age.js";
+import {
+  TRANCHES_AGE,
+  decrireIdentitePatient,
+  getTrancheAge,
+} from "../../../utils/age.js";
 import { SEVERITES_ALLERGIE } from "../../../utils/severitesAllergie.js";
 
 export const PatientBanner = ({
@@ -12,7 +16,7 @@ export const PatientBanner = ({
   loadingAntecedents,
 }) => {
   const alt = `${patient.nom} ${patient.prenom}`;
-  const resultat = formatAge(patient.date_naissance);
+  const identite = decrireIdentitePatient(patient);
   const item = TRANCHES_AGE[getTrancheAge(patient.date_naissance)];
   const resultat2 = estMineur(patient.date_naissance);
   const allergies2 = allergies;
@@ -88,10 +92,7 @@ export const PatientBanner = ({
           rhesus={patient.rhesus}
         />
         <Badge color={item.color} bg={item.bg} border={item.border}>
-          {patient.sexe === "F" ? "Femme" : "Homme"}
-          {" · "}
-          {resultat}
-          {item.label ? ` · ${item.label}` : ""}
+          <span title={identite.detail}>{identite.resume}</span>
         </Badge>
       </div>
       {condition && (

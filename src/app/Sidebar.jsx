@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { APP_NAME, APP_TAGLINE, NAV_ITEMS } from "./navigation.js";
 import { Avatar } from "../components/ui/Avatar.jsx";
+import { CabinetLogo } from "../components/ui/CabinetLogo.jsx";
 import { DropdownMenu } from "../components/ui/DropdownMenu.jsx";
 
 const SidebarNavItem = memo(
@@ -206,9 +207,14 @@ export const Sidebar = ({
         className={`sidebar__brand${isCollapsed ? " sidebar__brand--collapsed" : " sidebar__brand--expanded"}`}
       >
         <div className="flex items-center gap-3 overflow-hidden">
-          <div className="sidebar__brand-icon" aria-hidden="true">
-            <Stethoscope size={18} />
-          </div>
+          <CabinetLogo
+            size={32}
+            fallback={
+              <div className="sidebar__brand-icon" aria-hidden="true">
+                <Stethoscope size={18} />
+              </div>
+            }
+          />
           {!isCollapsed && (
             <div className="overflow-hidden">
               <div className="sidebar__brand-name">{APP_NAME}</div>

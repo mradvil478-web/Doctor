@@ -108,12 +108,13 @@ export const AppShell = () => {
   useEffect(() => {
     const location = parseLocation();
     setCurrentNav(location);
+    // Conserver la query string : elle porte l'onglet actif (?onglet=…).
     window.history.replaceState(
       {
         nav: location,
       },
       "",
-      window.location.pathname,
+      `${window.location.pathname}${window.location.search}`,
     );
   }, []);
   useEffect(() => {

@@ -1,8 +1,15 @@
 import { mockMedecins } from "../../data/mock/utilisateurs.js";
 import { fail, jsonResponse, normaliser, ok } from "../core.js";
-import { db } from "../db.js";
+import { db, utilisateurCourantId } from "../db.js";
 import { getStatsPatient, toPatientResume } from "../mappers.js";
 import { del, get, patch, post, put } from "../router.js";
+import { listerPatientsChirurgies } from "../chirurgiesPatients.js";
+import { listerPatientsPsychotropes } from "../psychotropesPatients.js";
+import {
+  creerTacheManuelle,
+  listerPatientsAvecTaches,
+  terminerTacheManuelle,
+} from "../tachesPatients.js";
 
 function paginer(page, limit, total) {
   return {
@@ -83,6 +90,61 @@ post("/api/v1/patients", async (req) => {
   };
   db.patients.unshift(valeur);
   return ok(valeur);
+});
+
+get("/api/v1/patients/psychotropes", () => {
+  const resultat = listerPatientsPsychotropes();
+  return jsonResponse({
+    success: true,
+    data: resultat,
+    meta: { total: resultat.patients.length },
+  });
+});
+
+get("/api/v1/patients/chirurgies", () => {
+  const resultat = listerPatientsChirurgies();
+  return jsonResponse({
+    success: true,
+    data: resultat,
+    meta: { total: resultat.patients.length },
+  });
+});
+
+get("/api/v1/patients/taches", () => {
+  const resultat = listerPatientsAvecTaches();
+  return jsonResponse({
+    success: true,
+    data: resultat,
+    meta: { total: resultat.patients.length },
+  });
+});
+
+post("/api/v1/patients/taches", (req) => {
+  const body = req.body ?? {};
+  const titre = String(body.titre ?? "").trim();
+  if (!titre) {
+    return fail(422, "VALIDATION", "Le libellé de la tâche est obligatoire.");
+  }
+  const patient = db.patients.find(
+    (item) => item.patient_id === body.patient_id && !item.deleted_at,
+  );
+  if (!patient) {
+    return fail(422, "VALIDATION", "Choisissez le patient concerné.");
+  }
+  const tache = creerTacheManuelle({
+    ...body,
+    titre,
+    cree_par: utilisateurCourantId,
+  });
+  return jsonResponse({ success: true, data: tache }, 201);
+});
+
+patch("/api/v1/patients/taches/:id", (req) => {
+  const tache = terminerTacheManuelle(req.params[0]);
+  if (!tache) {
+    return fail(404, "NOT_FOUND", "Tâche introuvable.");
+  }
+  return ok(tache);
 });
 
 get("/api/v1/patients/:id", (req) => {
